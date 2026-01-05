@@ -70,7 +70,7 @@ class MainPage extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 70),
+            const SizedBox(height: 70), // distance between the two cards
 
             // VIEW CALENDAR CARD
             Container(
