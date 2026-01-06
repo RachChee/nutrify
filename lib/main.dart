@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 
-
 void main() {
   runApp(const MyApp());
 }
@@ -70,7 +69,7 @@ class MainPage extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 70), // distance between the two cards
+            const SizedBox(height: 70),
 
             // VIEW CALENDAR CARD
             Container(
@@ -153,8 +152,13 @@ class CreateEntryPage extends StatefulWidget {
 }
 
 class _CreateEntryPageState extends State<CreateEntryPage> {
+  // Required state 
+  final _formKey = GlobalKey<FormState>();
+  final TextEditingController _titleController = TextEditingController();
+
   DateTime selectedDate = DateTime.now();
 
+  // Dropdown list for MOTD
   final List<String> mealOptions = const [
     'Breakfast',
     'Lunch',
@@ -163,7 +167,6 @@ class _CreateEntryPageState extends State<CreateEntryPage> {
   ];
   String selectedMeal = 'Breakfast';
 
-  // Formats like: 2 Feb 2026
   String _formatDate(DateTime d) {
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -209,6 +212,25 @@ class _CreateEntryPageState extends State<CreateEntryPage> {
     );
   }
 
+  void _onDonePressed() {
+    final isValid = _formKey.currentState?.validate() ?? false;
+    if (!isValid) return; // Validate if all fields are filled in 
+
+    // Navigate to success page (replace CreateEntryPage in the stack)
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const EntrySuccessPage(),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -219,125 +241,225 @@ class _CreateEntryPageState extends State<CreateEntryPage> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text('Add Entry'),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: Center(
-              child: Text(
-                'DONE',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+        actions: [
+          TextButton(
+            onPressed: _onDonePressed,
+            child: const Text(
+              'DONE',
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
         ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // DATE (textbox-style)
-            const Text(
-              'Date',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onTap: _openDatePicker,
-              child: AbsorbPointer(
-                child: TextField(
-                  readOnly: true,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: const Color(0xFFFFE6A7),
-                    hintText: _formatDate(selectedDate),
-                    suffixIcon: const Icon(Icons.calendar_today),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Date', style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: _openDatePicker,
+                child: AbsorbPointer(
+                  child: TextField(
+                    readOnly: true,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: const Color(0xFFFFE6A7),
+                      hintText: _formatDate(selectedDate),
+                      suffixIcon: const Icon(Icons.calendar_today),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+              const SizedBox(height: 24),
 
-            const SizedBox(height: 24),
-
-            // TITLE
-            const Text(
-              'Title',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFFFFE6A7),
-                hintText: 'Enter title',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+              const Text('Title *',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _titleController,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: const Color(0xFFFFE6A7),
+                  hintText: 'Enter title',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Title is required';
+                  }
+                  return null;
+                },
+                onFieldSubmitted: (_) => _onDonePressed(),
+              ),
+              const SizedBox(height: 24),
+
+              const Text('Meal of the day',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedMeal,
+                items: mealOptions
+                    .map(
+                      (meal) => DropdownMenuItem<String>(
+                        value: meal,
+                        child: Text(meal),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => selectedMeal = value);
+                },
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: const Color(0xFFFFE6A7),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                ),
+                icon: const Icon(Icons.keyboard_arrow_down),
+              ),
+              const SizedBox(height: 24),
+
+              const Text('Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Container(
+                height: 140,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.image_outlined,
+                    size: 40,
+                    color: Colors.grey,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/* =======================
+   SUCCESS PAGE
+======================= */
+
+class EntrySuccessPage extends StatelessWidget {
+  const EntrySuccessPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const background = Color(0xFFF3F3F3);
+    const brown = Color(0xFF7A5A3A);
+    const lightMint = Color(0xFFBFD8D4);
+    const paleYellow = Color(0xFFFFE6A7);
+
+    return Scaffold(
+      backgroundColor: background,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            // Top-right close "X"
+            Positioned(
+              top: 10,
+              right: 10,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: paleYellow, size: 30),
+                onPressed: () {
+                  // Go back to Home (clear intermediate pages)
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const MainPage()),
+                    (route) => false,
+                  );
+                },
               ),
             ),
 
-            const SizedBox(height: 24),
-
-            // MEAL OF THE DAY (real dropdown)
-            const Text(
-              'Meal of the day',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              value: selectedMeal,
-              items: mealOptions
-                  .map(
-                    (meal) => DropdownMenuItem<String>(
-                      value: meal,
-                      child: Text(meal),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Check icon in brown circle
+                  Container(
+                    width: 86,
+                    height: 86,
+                    decoration: const BoxDecoration(
+                      color: brown,
+                      shape: BoxShape.circle,
                     ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() {
-                  selectedMeal = value;
-                });
-              },
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFFFFE6A7),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              ),
-              icon: const Icon(Icons.keyboard_arrow_down),
-            ),
+                    child: const Icon(
+                      Icons.check,
+                      size: 46,
+                      color: Colors.white,
+                    ),
+                  ),
 
-            const SizedBox(height: 24),
+                  const SizedBox(height: 18),
 
-            // PHOTO PLACEHOLDER
-            const Text(
-              'Photo',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              height: 140,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.image_outlined,
-                  size: 40,
-                  color: Colors.grey,
-                ),
+                  const Text(
+                    "You’re all set!",
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: brown,
+                    ),
+                  ),
+
+                  const SizedBox(height: 26),
+
+                  SizedBox(
+                    height: 46,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: lightMint,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 26),
+                      ),
+                      onPressed: () {
+                        // "Log After Meal" reroute to "Create Entry" for now
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CreateEntryPage(),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Log After Meal',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
