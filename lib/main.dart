@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:image_picker/image_picker.dart';
 
 void main() => runApp(const MyApp());
 
@@ -75,7 +77,7 @@ class MealEntry {
   final DateTime createdAt;
 
   final String notes;
-  final int? percentEaten; // only meaningful for AFTER
+  final int? percentEaten; // only meaningful for AFTER (unused in this UI path)
 
   const MealEntry({
     required this.patientId,
@@ -104,6 +106,16 @@ class MealEntry {
 }
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+String extractLineValue(String notes, String prefix) {
+  for (final raw in notes.split('\n')) {
+    final line = raw.trim();
+    if (line.startsWith(prefix)) {
+      return line.substring(prefix.length).trim();
+    }
+  }
+  return '';
+}
 
 /* =======================
    STORE (IN-MEMORY PROTOTYPE)
@@ -134,6 +146,22 @@ class EntryStore {
 
   void clear() => _byKey.clear();
 }
+
+/* =======================
+   MOCK MEAL DATA
+======================= */
+
+final List<String> _mealSuggestions = const [
+  'Mee Siam',
+  'Laksa',
+  'Kaya Butter Toast',
+  'Chicken Rice',
+  'Nasi Lemak',
+  'Char Kway Teow',
+  'Roti Prata',
+  'Porridge',
+  'Sandwich',
+];
 
 /* =======================
    MOCK PATIENTS
@@ -325,6 +353,504 @@ class _SummaryHeader extends StatelessWidget {
 }
 
 /* =======================
+   CREATE BEFORE MEAL ENTRY
+======================= */
+
+class CreateBeforeMealEntryPage extends StatefulWidget {
+  final Patient patient;
+  final DateTime day;
+  final MealType mealType;
+
+  const CreateBeforeMealEntryPage({
+    super.key,
+    required this.patient,
+    required this.day,
+    required this.mealType,
+  });
+
+  @override
+  State<CreateBeforeMealEntryPage> createState() => _CreateBeforeMealEntryPageState();
+}
+
+class _CreateBeforeMealEntryPageState extends State<CreateBeforeMealEntryPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _titleCtrl = TextEditingController();
+  final _remarksCtrl = TextEditingController();
+
+  final _picker = ImagePicker();
+  XFile? _picked;
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _remarksCtrl.dispose();
+    super.dispose();
+  }
+
+  String _fmt(DateTime d) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+
+  Future<void> _pickFromGallery() async {
+    final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    if (!mounted) return;
+    setState(() => _picked = x);
+  }
+
+  Future<void> _pickFromCamera() async {
+    final x = await _picker.pickImage(source: ImageSource.camera, imageQuality: 80);
+    if (!mounted) return;
+    setState(() => _picked = x);
+  }
+
+  void _save() {
+    final ok = _formKey.currentState?.validate() ?? false;
+    if (!ok) return;
+
+    final combinedNotes = [
+      'Title: ${_titleCtrl.text.trim()}',
+      if (_remarksCtrl.text.trim().isNotEmpty) 'Remarks: ${_remarksCtrl.text.trim()}',
+      if (_picked != null) 'Image: ${_picked!.path}',
+    ].join('\n');
+
+    final entry = MealEntry(
+      patientId: widget.patient.id,
+      day: dateOnly(widget.day),
+      mealType: widget.mealType,
+      phase: MealPhase.before,
+      createdAt: DateTime.now(),
+      notes: combinedNotes,
+      percentEaten: null,
+    );
+
+    EntryStore.instance.upsert(entry);
+    Navigator.pop(context, true);
+  }
+
+  InputDecoration _dec(String hint) {
+    return InputDecoration(
+      filled: true,
+      fillColor: const Color(0xFFF3F4F6),
+      hintText: hint,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        backgroundColor: AppColors.paleYellow,
+        foregroundColor: Colors.black,
+        elevation: 0,
+        title: const Text("Before-meal Entry", style: TextStyle(fontWeight: FontWeight.w800)),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            children: [
+              _InfoCard(rows: [
+                ("Date", _fmt(widget.day)),
+                ("Patient", "${widget.patient.name} (Room ${widget.patient.room})"),
+                ("Meal", widget.mealType.label),
+              ]),
+              const SizedBox(height: 12),
+
+              _SectionCard(
+                title: "Meal title *",
+                child: Autocomplete<String>(
+                  optionsBuilder: (TextEditingValue value) {
+                    final q = value.text.trim().toLowerCase();
+                    if (q.isEmpty) return _mealSuggestions;
+                    return _mealSuggestions.where((m) => m.toLowerCase().contains(q));
+                  },
+                  onSelected: (selection) => _titleCtrl.text = selection,
+                  fieldViewBuilder: (context, textEditingController, focusNode, onFieldSubmitted) {
+                    if (textEditingController.text != _titleCtrl.text) {
+                      textEditingController.text = _titleCtrl.text;
+                      textEditingController.selection = TextSelection.fromPosition(
+                        TextPosition(offset: textEditingController.text.length),
+                      );
+                    }
+
+                    return TextFormField(
+                      controller: textEditingController,
+                      focusNode: focusNode,
+                      decoration: _dec("Search or select meal").copyWith(
+                        suffixIcon: const Icon(Icons.arrow_drop_down),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty) ? "Title is required" : null,
+                      onChanged: (v) => _titleCtrl.text = v,
+                    );
+                  },
+                  optionsViewBuilder: (context, onSelected, options) {
+                    return Align(
+                      alignment: Alignment.topLeft,
+                      child: Material(
+                        elevation: 4,
+                        borderRadius: BorderRadius.circular(12),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 220, maxWidth: 420),
+                          child: ListView.builder(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            itemCount: options.length,
+                            itemBuilder: (_, i) {
+                              final opt = options.elementAt(i);
+                              return ListTile(
+                                dense: true,
+                                title: Text(opt),
+                                onTap: () => onSelected(opt),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // _SectionCard(
+              //   title: "Upload image",
+              //   child: Column(
+              //     crossAxisAlignment: CrossAxisAlignment.start,
+              //     children: [
+              //       Container(
+              //         height: 160,
+              //         width: double.infinity,
+              //         decoration: BoxDecoration(
+              //           color: const Color(0xFFF3F4F6),
+              //           borderRadius: BorderRadius.circular(12),
+              //           border: Border.all(color: const Color(0xFFE5E7EB)),
+              //         ),
+              //         child: _picked == null
+              //             ? const Center(child: Icon(Icons.image_outlined, size: 44, color: Colors.grey))
+              //             : ClipRRect(
+              //                 borderRadius: BorderRadius.circular(12),
+              //                 child: Image.file(File(_picked!.path), fit: BoxFit.cover),
+              //               ),
+              //       ),
+              //       const SizedBox(height: 10),
+              //       Row(
+              //         children: [
+              //           Expanded(
+              //             child: OutlinedButton.icon(
+              //               onPressed: _pickFromGallery,
+              //               icon: const Icon(Icons.photo_library_outlined),
+              //               label: const Text("Gallery"),
+              //             ),
+              //           ),
+              //           const SizedBox(width: 10),
+              //           Expanded(
+              //             child: OutlinedButton.icon(
+              //               onPressed: _pickFromCamera,
+              //               icon: const Icon(Icons.camera_alt_outlined),
+              //               label: const Text("Camera"),
+              //             ),
+              //           ),
+              //         ],
+              //       ),
+              //     ],
+              //   ),
+              // ),
+              // const SizedBox(height: 12),
+
+              _SectionCard(
+                title: "Additional remarks (optional)",
+                child: TextFormField(
+                  controller: _remarksCtrl,
+                  maxLines: 3,
+                  decoration: _dec("Enter remarks"),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.lightMint,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _save,
+                  child: const Text("Save Entry", style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/* =======================
+   CREATE AFTER MEAL ENTRY
+======================= */
+
+class CreateAfterMealEntryPage extends StatefulWidget {
+  final Patient patient;
+  final DateTime day;
+  final MealType mealType;
+  final MealEntry beforeEntry;
+
+  const CreateAfterMealEntryPage({
+    super.key,
+    required this.patient,
+    required this.day,
+    required this.mealType,
+    required this.beforeEntry,
+  });
+
+  @override
+  State<CreateAfterMealEntryPage> createState() => _CreateAfterMealEntryPageState();
+}
+
+class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _remarksCtrl = TextEditingController();
+
+  final _picker = ImagePicker();
+  XFile? _picked;
+
+  @override
+  void dispose() {
+    _remarksCtrl.dispose();
+    super.dispose();
+  }
+
+  String _fmt(DateTime d) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+
+  String get _mealTitle {
+    final t = extractLineValue(widget.beforeEntry.notes, 'Title:');
+    return t.isEmpty ? '(No title)' : t;
+  }
+
+  Future<void> _pickFromGallery() async {
+    final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    if (!mounted) return;
+    setState(() => _picked = x);
+  }
+
+  Future<void> _pickFromCamera() async {
+    final x = await _picker.pickImage(source: ImageSource.camera, imageQuality: 80);
+    if (!mounted) return;
+    setState(() => _picked = x);
+  }
+
+  void _save() {
+    final ok = _formKey.currentState?.validate() ?? false;
+    if (!ok) return;
+
+    final combinedNotes = [
+      'Title: $_mealTitle',
+      if (_remarksCtrl.text.trim().isNotEmpty) 'Remarks: ${_remarksCtrl.text.trim()}',
+      if (_picked != null) 'Image: ${_picked!.path}',
+    ].join('\n');
+
+    final entry = MealEntry(
+      patientId: widget.patient.id,
+      day: dateOnly(widget.day),
+      mealType: widget.mealType,
+      phase: MealPhase.after,
+      createdAt: DateTime.now(),
+      notes: combinedNotes,
+      percentEaten: null,
+    );
+
+    EntryStore.instance.upsert(entry);
+    Navigator.pop(context, true);
+  }
+
+  InputDecoration _dec(String hint) {
+    return InputDecoration(
+      filled: true,
+      fillColor: const Color(0xFFF3F4F6),
+      hintText: hint,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        backgroundColor: AppColors.paleYellow,
+        foregroundColor: Colors.black,
+        elevation: 0,
+        title: const Text("After-meal Entry", style: TextStyle(fontWeight: FontWeight.w800)),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            children: [
+              _InfoCard(rows: [
+                ("Date", _fmt(widget.day)),
+                ("Patient", "${widget.patient.name} (Room ${widget.patient.room})"),
+                ("Meal", widget.mealType.label),
+                ("Meal title", _mealTitle),
+              ]),
+              const SizedBox(height: 12),
+
+              _SectionCard(
+                title: "Upload image (after-meal)",
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 160,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                      ),
+                      child: _picked == null
+                          ? const Center(child: Icon(Icons.image_outlined, size: 44, color: Colors.grey))
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.file(File(_picked!.path), fit: BoxFit.cover),
+                            ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _pickFromGallery,
+                            icon: const Icon(Icons.photo_library_outlined),
+                            label: const Text("Gallery"),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _pickFromCamera,
+                            icon: const Icon(Icons.camera_alt_outlined),
+                            label: const Text("Camera"),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              _SectionCard(
+                title: "Additional remarks (optional)",
+                child: TextFormField(
+                  controller: _remarksCtrl,
+                  maxLines: 3,
+                  decoration: _dec("Enter remarks"),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.lightMint,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _save,
+                  child: const Text("Save Entry", style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/* =======================
+   SHARED UI
+======================= */
+
+class _InfoCard extends StatelessWidget {
+  final List<(String, String)> rows;
+
+  const _InfoCard({required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 6))],
+      ),
+      child: Column(
+        children: rows
+            .map(
+              (r) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    SizedBox(width: 70, child: Text(r.$1, style: const TextStyle(color: Color(0xFF6B7280)))),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(r.$2, style: const TextStyle(fontWeight: FontWeight.w800))),
+                  ],
+                ),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  final String title;
+  final Widget child;
+
+  const _SectionCard({required this.title, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 6))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF374151))),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/* =======================
    PATIENT CARD + BADGES
 ======================= */
 
@@ -351,9 +877,8 @@ class PatientChecklistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progresses = MealType.values
-        .map((m) => mealProgressFor(patientId: patient.id, day: day, meal: m))
-        .toList();
+    final progresses =
+        MealType.values.map((m) => mealProgressFor(patientId: patient.id, day: day, meal: m)).toList();
     final needsWork = progresses.any((p) => p != MealProgress.complete);
 
     return Container(
@@ -501,7 +1026,11 @@ class MealActionSheet extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 44, height: 5, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4))),
+            Container(
+              width: 44,
+              height: 5,
+              decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4)),
+            ),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
@@ -517,15 +1046,14 @@ class MealActionSheet extends StatelessWidget {
                 title: "Not logged yet",
                 buttonText: "Create Before-meal Entry",
                 onPressed: () async {
-                  final saved = await showModalBottomSheet<bool>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => PhaseEntryForm(
-                      patient: patient,
-                      day: day,
-                      mealType: mealType,
-                      phase: MealPhase.before,
-                      existing: before,
+                  final saved = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CreateBeforeMealEntryPage(
+                        patient: patient,
+                        day: day,
+                        mealType: mealType,
+                      ),
                     ),
                   );
                   if (saved == true && context.mounted) Navigator.pop(context, true);
@@ -538,15 +1066,15 @@ class MealActionSheet extends StatelessWidget {
                 summary: _entrySummary(before!),
                 buttonText: "Create After-meal Entry",
                 onPressed: () async {
-                  final saved = await showModalBottomSheet<bool>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => PhaseEntryForm(
-                      patient: patient,
-                      day: day,
-                      mealType: mealType,
-                      phase: MealPhase.after,
-                      existing: after,
+                  final saved = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CreateAfterMealEntryPage(
+                        patient: patient,
+                        day: day,
+                        mealType: mealType,
+                        beforeEntry: before!,
+                      ),
                     ),
                   );
                   if (saved == true && context.mounted) Navigator.pop(context, true);
@@ -608,8 +1136,8 @@ class MealActionSheet extends StatelessWidget {
   }
 
   String _entrySummary(MealEntry e) {
-    final percent = e.phase == MealPhase.after ? (e.percentEaten ?? 0) : null;
     final note = e.notes.isEmpty ? "No notes" : e.notes;
+    final percent = e.phase == MealPhase.after ? (e.percentEaten ?? 0) : null;
     return percent == null ? note : "${percent}% eaten • $note";
   }
 }
@@ -643,8 +1171,10 @@ class _CTAOnly extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: onPressed,
-              child: const Text("Create Before-meal Entry",
-                  style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black)),
+              child: const Text(
+                "Create Before-meal Entry",
+                style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black),
+              ),
             ),
           ),
         ],
@@ -692,8 +1222,10 @@ class _CTAWithSummary extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: onPressed,
-              child: const Text("Create After-meal Entry",
-                  style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black)),
+              child: const Text(
+                "Create After-meal Entry",
+                style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black),
+              ),
             ),
           ),
         ],
@@ -725,7 +1257,6 @@ class _BothLogged extends StatelessWidget {
         children: [
           const Text("Both logged", style: TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
-
           _RowSummary(
             title: "Before-meal",
             subtitle: before.notes.isEmpty ? "No notes" : before.notes,
@@ -734,10 +1265,9 @@ class _BothLogged extends StatelessWidget {
           const SizedBox(height: 8),
           _RowSummary(
             title: "After-meal",
-            subtitle: "${after.percentEaten ?? 0}% eaten${after.notes.isEmpty ? "" : " • ${after.notes}"}",
+            subtitle: after.notes.isEmpty ? "No notes" : after.notes,
             onEdit: onEditAfter,
           ),
-
           const SizedBox(height: 14),
           SizedBox(
             height: 44,
@@ -816,7 +1346,7 @@ class _SheetCard extends StatelessWidget {
 }
 
 /* =======================
-   PHASE ENTRY FORM (BEFORE/AFTER)
+   PHASE ENTRY FORM (USED FOR EDIT QUICKLY)
 ======================= */
 
 class PhaseEntryForm extends StatefulWidget {
@@ -880,7 +1410,11 @@ class _PhaseEntryFormState extends State<PhaseEntryForm> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 44, height: 5, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4))),
+            Container(
+              width: 44,
+              height: 5,
+              decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4)),
+            ),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
@@ -890,7 +1424,6 @@ class _PhaseEntryFormState extends State<PhaseEntryForm> {
               ),
             ),
             const SizedBox(height: 12),
-
             if (widget.phase == MealPhase.after) ...[
               Align(
                 alignment: Alignment.centerLeft,
@@ -904,18 +1437,16 @@ class _PhaseEntryFormState extends State<PhaseEntryForm> {
                 onChanged: (v) => setState(() => percent = v),
               ),
             ],
-
             TextField(
               controller: notesCtrl,
-              maxLines: 2,
+              maxLines: 4,
               decoration: InputDecoration(
-                hintText: "Notes (optional)",
+                hintText: "Notes",
                 filled: true,
                 fillColor: const Color(0xFFF3F4F6),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
             ),
-
             const SizedBox(height: 12),
             SizedBox(
               height: 48,
