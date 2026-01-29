@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 
 class AppDrawer extends StatelessWidget {
   final VoidCallback onShowInfo;
-  final VoidCallback onChangeDate;
+  // final VoidCallback onChangeDate;
 
   const AppDrawer({
     super.key,
     required this.onShowInfo,
-    required this.onChangeDate,
+    // required this.onChangeDate,
   });
 
   @override
@@ -33,15 +33,6 @@ class AppDrawer extends StatelessWidget {
               onTap: () {
                 Navigator.pop(context); // close drawer
                 onShowInfo();
-              },
-            ),
-
-            ListTile(
-              leading: const Icon(Icons.calendar_today_outlined),
-              title: const Text("Change date"),
-              onTap: () {
-                Navigator.pop(context); // close drawer
-                onChangeDate();
               },
             ),
           ],

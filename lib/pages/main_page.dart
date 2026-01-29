@@ -9,6 +9,9 @@ import '../widgets/patient_checklist_card.dart';
 import '../store/entry_store.dart';
 import '../widgets/app_drawer.dart';
 
+// ✅ new widget file
+import '../widgets/patient_search_bar.dart';
+
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
 
@@ -18,6 +21,26 @@ class MainPage extends StatefulWidget {
 
 class _MainPageState extends State<MainPage> {
   DateTime selectedDay = dateOnly(DateTime.now());
+
+  // ✅ Search state
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Patient> _filteredPatients() {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return mockPatients;
+
+    return mockPatients.where((p) {
+      return p.name.toLowerCase().contains(q) ||
+          p.room.toLowerCase().contains(q);
+    }).toList();
+  }
 
   // =========================
   // Date Picker
@@ -129,13 +152,14 @@ class _MainPageState extends State<MainPage> {
   // =========================
   @override
   Widget build(BuildContext context) {
+    final patients = _filteredPatients();
+
     return Scaffold(
       backgroundColor: AppColors.bg,
 
       // LEFT-sliding hamburger drawer
       drawer: AppDrawer(
         onShowInfo: _showInfo,
-        onChangeDate: _openDayPicker,
       ),
 
       appBar: AppBar(
@@ -173,21 +197,48 @@ class _MainPageState extends State<MainPage> {
             onTapDate: _openDayPicker,
           ),
           const SizedBox(height: 14),
+
+          // ✅ Search bar widget (separate file)
+          PatientSearchBar(
+            controller: _searchCtrl,
+            hintText: "Search patient (name / room)",
+            onChanged: (v) => setState(() => _query = v),
+            onClear: () => setState(() {
+              _searchCtrl.clear();
+              _query = '';
+            }),
+          ),
+
+          const SizedBox(height: 14),
+
           Text(
-            "Patients (${mockPatients.length})",
+            "Patients (${patients.length})",
             style: const TextStyle(
               fontWeight: FontWeight.w900,
               color: Color(0xFF374151),
             ),
           ),
           const SizedBox(height: 10),
-          ...mockPatients.map(
-            (p) => PatientChecklistCard(
-              patient: p,
-              day: selectedDay,
-              onTapMeal: (meal) => _openMealSheet(p, meal),
+
+          if (patients.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 24),
+              child: Center(
+                child: Text(
+                  "No patients found.",
+                  style: TextStyle(color: Color(0xFF6B7280)),
+                ),
+              ),
+            )
+          else
+            ...patients.map(
+              (p) => PatientChecklistCard(
+                patient: p,
+                day: selectedDay,
+                onTapMeal: (meal) => _openMealSheet(p, meal),
+              ),
             ),
-          ),
+
           const SizedBox(height: 24),
         ],
       ),
