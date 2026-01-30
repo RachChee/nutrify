@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../pages/main_page.dart';
+import '../pages/view_menu.dart';
 
 class AppDrawer extends StatelessWidget {
   final VoidCallback onShowInfo;
@@ -60,7 +61,13 @@ class AppDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.restaurant_menu),
               title: const Text("View food menu"),
-              onTap: () => _comingSoon(context, "View food menu"),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ViewMenuPage()),
+                );
+              },
             ),
 
             // Settings
