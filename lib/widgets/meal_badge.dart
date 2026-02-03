@@ -15,18 +15,15 @@ class MealBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    IconData icon;
-    Color iconColor;
+    late final IconData icon;
+    late final Color iconColor;
 
     switch (progress) {
       case MealProgress.none:
         icon = Icons.schedule;
         iconColor = Colors.orange.shade700;
         break;
-      case MealProgress.beforeOnly:
-        icon = Icons.timelapse;
-        iconColor = Colors.amber.shade800;
-        break;
+
       case MealProgress.complete:
         icon = Icons.check_circle;
         iconColor = Colors.green.shade700;
@@ -50,7 +47,11 @@ class MealBadge extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               letter,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF374151)),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF374151),
+              ),
             ),
           ],
         ),

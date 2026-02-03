@@ -16,47 +16,41 @@ extension MealTypeX on MealType {
       };
 }
 
-enum MealPhase { before, after }
-
-extension MealPhaseX on MealPhase {
-  String get label => switch (this) {
-        MealPhase.before => 'Before meal',
-        MealPhase.after => 'After meal',
-      };
-}
+// Removed MealPhase
 
 class MealEntry {
   final String patientId;
   final DateTime day; // date-only
   final MealType mealType;
-  final MealPhase phase;
   final DateTime createdAt;
 
   final String notes;
   final int? percentEaten;
+  final String? selectedMeal; // <-- added for dropdown
 
   const MealEntry({
     required this.patientId,
     required this.day,
     required this.mealType,
-    required this.phase,
     required this.createdAt,
     required this.notes,
     required this.percentEaten,
+    this.selectedMeal, // <-- added
   });
 
   MealEntry copyWith({
     String? notes,
     int? percentEaten,
+    String? selectedMeal, // <-- added
   }) {
     return MealEntry(
       patientId: patientId,
       day: day,
       mealType: mealType,
-      phase: phase,
       createdAt: createdAt,
       notes: notes ?? this.notes,
       percentEaten: percentEaten ?? this.percentEaten,
+      selectedMeal: selectedMeal ?? this.selectedMeal, // <-- added
     );
   }
 }

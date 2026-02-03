@@ -8,8 +8,6 @@ import '../theme/app_colors.dart';
 import '../widgets/patient_checklist_card.dart';
 import '../store/entry_store.dart';
 import '../widgets/app_drawer.dart';
-
-// ✅ new widget file
 import '../widgets/patient_search_bar.dart';
 
 class MainPage extends StatefulWidget {
@@ -22,7 +20,7 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   DateTime selectedDay = dateOnly(DateTime.now());
 
-  // ✅ Search state
+  // Search state
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
 
