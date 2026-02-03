@@ -1,15 +1,22 @@
-// change hamburger icon
 import 'package:flutter/material.dart';
+import '../pages/main_page.dart';
+import '../pages/view_menu.dart';
 
 class AppDrawer extends StatelessWidget {
   final VoidCallback onShowInfo;
-  // final VoidCallback onChangeDate;
 
   const AppDrawer({
     super.key,
     required this.onShowInfo,
-    // required this.onChangeDate,
   });
+
+  //Snackbar (temp solution for now, where not all pages are done yet.)
+  void _comingSoon(BuildContext context, String label) {
+    Navigator.pop(context); // close drawer
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$label (coming soon)')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,11 +34,57 @@ class AppDrawer extends StatelessWidget {
             ),
             const Divider(height: 1),
 
+            // Home Page (Rachel's)
+            ListTile(
+              leading: const Icon(Icons.home_outlined),
+              title: const Text("Home"),
+              onTap: () {
+                Navigator.pop(context); // close drawer first
+
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const MainPage(),
+                  ),
+                );
+              },
+            ),
+
+            // View patients
+            ListTile(
+              leading: const Icon(Icons.people_outline),
+              title: const Text("View patients"),
+              onTap: () => _comingSoon(context, "View patients"),
+            ),
+
+            // View food menu
+            ListTile(
+              leading: const Icon(Icons.restaurant_menu),
+              title: const Text("View food menu"),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ViewMenuPage()),
+                );
+              },
+            ),
+
+            // Settings
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text("Settings"),
+              onTap: () => _comingSoon(context, "Settings"),
+            ),
+
+            const Divider(height: 16),
+
+            // About / Help (your existing one)
             ListTile(
               leading: const Icon(Icons.info_outline),
               title: const Text("About / Help"),
               onTap: () {
-                Navigator.pop(context); // close drawer
+                Navigator.pop(context);
                 onShowInfo();
               },
             ),
