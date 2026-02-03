@@ -10,6 +10,7 @@ import '../widgets/menu_item_card.dart'; // to reuse the item card
 import '../widgets/patient_search_bar.dart'; // reuse rachel's search bar
 import '../pages/add_menu_item.dart'; // add menu item page
 import '../widgets/add_new_button.dart'; // bottom right add new button widget
+import '../pages/menu_item_details.dart';
 
 
 class ViewMenuPage extends StatefulWidget {
@@ -126,9 +127,10 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
                 child: MenuItemCard(
                   item: m,
                   onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text("${m.name} (details coming soon)"),
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => MenuItemDetailsPage(item: m),
                       ),
                     );
                   },
