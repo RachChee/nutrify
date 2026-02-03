@@ -1,5 +1,4 @@
 // lib/models/menu_item.dart
-
 class MenuItem {
   final String name;
   final String description;

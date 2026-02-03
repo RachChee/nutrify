@@ -1,4 +1,6 @@
 // lib/widgets/menu_item_card.dart
+// how a menu item looks
+// is a widget, allowing it to be reused in multiple locations
 
 import 'package:flutter/material.dart';
 import '../models/menu_item.dart';
