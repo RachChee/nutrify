@@ -1,26 +1,22 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-
 import '../models/meal_entry.dart';
 import '../models/patient.dart';
 import '../store/entry_store.dart';
 import '../theme/app_colors.dart';
 import '../widgets/info_card.dart';
 import '../widgets/section_card.dart';
+import '../widgets/image_picker.dart';
 
 class CreateAfterMealEntryPage extends StatefulWidget {
   final Patient patient;
   final DateTime day;
   final MealType mealType;
-  final MealEntry beforeEntry;
 
   const CreateAfterMealEntryPage({
     super.key,
     required this.patient,
     required this.day,
     required this.mealType,
-    required this.beforeEntry,
   });
 
   @override
@@ -28,62 +24,48 @@ class CreateAfterMealEntryPage extends StatefulWidget {
 }
 
 class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _remarksCtrl = TextEditingController();
+  final TextEditingController notesCtrl = TextEditingController();
+  String? selectedMeal;
+  String? imagePath;
 
-  final _picker = ImagePicker();
-  XFile? _picked;
+  @override
+  void initState() {
+    super.initState();
+    // Load existing entry if available
+    final existingEntry = EntryStore.instance.get(
+      widget.patient.id,
+      widget.day,
+      widget.mealType,
+    );
+    if (existingEntry != null) {
+      notesCtrl.text = existingEntry.notes ?? '';
+      selectedMeal = existingEntry.selectedMeal;
+    }
+  }
 
   @override
   void dispose() {
-    _remarksCtrl.dispose();
+    notesCtrl.dispose();
     super.dispose();
+  }
+
+  void _save() {
+    final entry = MealEntry(
+      patientId: widget.patient.id,
+      day: dateOnly(widget.day),
+      mealType: widget.mealType,
+      createdAt: DateTime.now(),
+      notes: notesCtrl.text.trim(),
+      percentEaten: null,
+      selectedMeal: selectedMeal,
+    );
+    EntryStore.instance.upsert(entry);
+    Navigator.pop(context, true);
   }
 
   String _fmt(DateTime d) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${d.day} ${months[d.month - 1]} ${d.year}';
-  }
-
-  String get _mealTitle {
-    final t = extractLineValue(widget.beforeEntry.notes, 'Title:');
-    return t.isEmpty ? '(No title)' : t;
-  }
-
-  Future<void> _pickFromGallery() async {
-    final x = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (!mounted) return;
-    setState(() => _picked = x);
-  }
-
-  Future<void> _pickFromCamera() async {
-    final x = await _picker.pickImage(source: ImageSource.camera, imageQuality: 80);
-    if (!mounted) return;
-    setState(() => _picked = x);
-  }
-
-  void _save() {
-    final ok = _formKey.currentState?.validate() ?? false;
-    if (!ok) return;
-
-    final combinedNotes = [
-      'Title: $_mealTitle',
-      if (_remarksCtrl.text.trim().isNotEmpty) 'Remarks: ${_remarksCtrl.text.trim()}',
-      if (_picked != null) 'Image: ${_picked!.path}',
-    ].join('\n');
-
-    final entry = MealEntry(
-      patientId: widget.patient.id,
-      day: dateOnly(widget.day),
-      mealType: widget.mealType,
-      phase: MealPhase.after,
-      createdAt: DateTime.now(),
-      notes: combinedNotes,
-      percentEaten: null,
-    );
-
-    EntryStore.instance.upsert(entry);
-    Navigator.pop(context, true);
   }
 
   InputDecoration _dec(String hint) {
@@ -106,91 +88,84 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
         backgroundColor: AppColors.paleYellow,
         foregroundColor: Colors.black,
         elevation: 0,
-        title: const Text("After-meal Entry", style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text("Before-meal Entry", style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              InfoCard(rows: [
-                ("Date", _fmt(widget.day)),
-                ("Patient", "${widget.patient.name} (Room ${widget.patient.room})"),
-                ("Meal", widget.mealType.label),
-                ("Meal title", _mealTitle),
-              ]),
-              const SizedBox(height: 12),
+        padding: const EdgeInsets.all(16.0),
+        child: ListView(
+          children: [
+            // Info card with date, patient, meal
+            InfoCard(rows: [
+              ("Date", _fmt(widget.day)),
+              ("Patient", "${widget.patient.name} (${widget.patient.room})"),
+              ("Meal", widget.mealType.label),
+            ]),
+            
+            const SizedBox(height: 12),
 
-              SectionCard(
-                title: "Upload image (after-meal)",
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      height: 160,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3F4F6),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                      ),
-                      child: _picked == null
-                          ? const Center(child: Icon(Icons.image_outlined, size: 44, color: Colors.grey))
-                          : ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.file(File(_picked!.path), fit: BoxFit.cover),
-                            ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _pickFromGallery,
-                            icon: const Icon(Icons.photo_library_outlined),
-                            label: const Text("Gallery"),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _pickFromCamera,
-                            icon: const Icon(Icons.camera_alt_outlined),
-                            label: const Text("Camera"),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+            // Meal title dropdown
+            SectionCard(
+              title: "Meal title *",
+              child: DropdownButtonFormField<String>(
+                value: selectedMeal,
+                hint: const Text("Select Food"),
+                items: mealSuggestions
+                    .map((name) => DropdownMenuItem<String>(
+                          value: name,
+                          child: Text(name),
+                        ))
+                    .toList(),
+                onChanged: (val) => setState(() => selectedMeal = val),
+                decoration: _dec("Select Food"),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Upload image section
+            SectionCard(
+              title: "Upload image",
+              child: ImagePickerWidget(
+                imagePath: imagePath,
+                onImageSelected: (path) {
+                  setState(() {
+                    imagePath = path;
+                  });
+                },
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Additional remarks
+            SectionCard(
+              title: "Additional remarks (optional)",
+              child: TextField(
+                controller: notesCtrl,
+                maxLines: 4,
+                decoration: _dec("Enter remarks"),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Save button
+            SizedBox(
+              height: 52,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.lightMint,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _save,
+                child: const Text(
+                  "Save Entry",
+                  style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black),
                 ),
               ),
-              const SizedBox(height: 12),
-
-              SectionCard(
-                title: "Additional remarks (optional)",
-                child: TextFormField(
-                  controller: _remarksCtrl,
-                  maxLines: 3,
-                  decoration: _dec("Enter remarks"),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 52,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.lightMint,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: _save,
-                  child: const Text("Save Entry", style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black)),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

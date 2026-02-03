@@ -6,37 +6,33 @@ class EntryStore {
 
   final Map<String, MealEntry> _byKey = {};
 
-  String _key(String patientId, DateTime day, MealType meal, MealPhase phase) {
+  String _key(String patientId, DateTime day, MealType meal) {
     final dd = dateOnly(day);
-    return '$patientId-${dd.year}-${dd.month}-${dd.day}-${meal.name}-${phase.name}';
+    return '$patientId-${dd.year}-${dd.month}-${dd.day}-${meal.name}';
   }
 
-  MealEntry? get(String patientId, DateTime day, MealType meal, MealPhase phase) {
-    return _byKey[_key(patientId, day, meal, phase)];
+  MealEntry? get(String patientId, DateTime day, MealType meal) {
+    return _byKey[_key(patientId, day, meal)];
   }
 
   void upsert(MealEntry entry) {
-    _byKey[_key(entry.patientId, entry.day, entry.mealType, entry.phase)] = entry;
+    _byKey[_key(entry.patientId, entry.day, entry.mealType)] = entry;
   }
 
-  void remove(String patientId, DateTime day, MealType meal, MealPhase phase) {
-    _byKey.remove(_key(patientId, day, meal, phase));
+  void remove(String patientId, DateTime day, MealType meal) {
+    _byKey.remove(_key(patientId, day, meal));
   }
 
   void clear() => _byKey.clear();
 }
 
-enum MealProgress { none, beforeOnly, complete }
+enum MealProgress { none, complete }
 
 MealProgress mealProgressFor({
   required String patientId,
   required DateTime day,
   required MealType meal,
 }) {
-  final before = EntryStore.instance.get(patientId, day, meal, MealPhase.before);
-  final after = EntryStore.instance.get(patientId, day, meal, MealPhase.after);
-
-  if (before == null && after == null) return MealProgress.none;
-  if (before != null && after == null) return MealProgress.beforeOnly;
-  return MealProgress.complete;
+  final entry = EntryStore.instance.get(patientId, day, meal);
+  return entry == null ? MealProgress.none : MealProgress.complete;
 }
