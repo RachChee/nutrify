@@ -8,7 +8,9 @@ import '../models/menu_item.dart'; // data (MenuItem + mockMenuItems)
 import '../theme/app_colors.dart'; // the app design
 import '../widgets/menu_item_card.dart'; // to reuse the item card
 import '../widgets/patient_search_bar.dart'; // reuse rachel's search bar
-import '../pages/add_menu_item.dart'; // NEW: add menu item page
+import '../pages/add_menu_item.dart'; // add menu item page
+import '../widgets/add_new_button.dart'; // bottom right add new button widget
+
 
 class ViewMenuPage extends StatefulWidget {
   const ViewMenuPage({super.key});
@@ -21,13 +23,12 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
 
-  // NEW: mutable list we can add into (starts with mock data)
   late List<MenuItem> _allItems;
 
   @override
   void initState() {
     super.initState();
-    _allItems = List<MenuItem>.from(mockMenuItems); // copy mock data
+    _allItems = List<MenuItem>.from(mockMenuItems);
   }
 
   @override
@@ -36,7 +37,6 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
     super.dispose();
   }
 
-  // UPDATED: filter from _allItems (not mockMenuItems)
   List<MenuItem> _filteredItems() {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return _allItems;
@@ -49,7 +49,6 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
     }).toList();
   }
 
-  // NEW: open AddMenuItemPage and receive the created item back
   Future<void> _openAddMenuItemPage() async {
     final newItem = await Navigator.push<MenuItem>(
       context,
@@ -58,7 +57,7 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
 
     if (newItem != null) {
       setState(() {
-        _allItems.insert(0, newItem); // add to top
+        _allItems.insert(0, newItem);
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -75,21 +74,20 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         backgroundColor: AppColors.paleYellow,
-        foregroundColor: Colors.black,
+        foregroundColor: AppColors.textDark,
         elevation: 0,
         title: const Text(
           "Food Menu",
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            tooltip: "Add menu item",
-            onPressed: _openAddMenuItemPage, // UPDATED
-          ),
-          const SizedBox(width: 6),
-        ],
       ),
+
+      //Reusable widget button (from add_new_button.dart)
+      floatingActionButton: AddNewButton(
+        onPressed: _openAddMenuItemPage,
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -107,7 +105,7 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
             "Menu Items (${items.length})",
             style: const TextStyle(
               fontWeight: FontWeight.w900,
-              color: Color(0xFF374151),
+              color: AppColors.textDark,
             ),
           ),
           const SizedBox(height: 10),
@@ -117,7 +115,7 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
               child: Center(
                 child: Text(
                   "No menu items found.",
-                  style: TextStyle(color: Color(0xFF6B7280)),
+                  style: TextStyle(color: AppColors.textMuted),
                 ),
               ),
             )
@@ -137,6 +135,9 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
                 ),
               ),
             ),
+
+          // space so last card won't be blocked by FAB
+          const SizedBox(height: 90),
         ],
       ),
     );
