@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../models/menu_item.dart';
 import '../theme/app_colors.dart';
+import '../widgets/image_picker.dart'; // ✅ add this import (adjust path if needed)
 
 class AddMenuItemPage extends StatefulWidget {
   const AddMenuItemPage({super.key});
@@ -18,6 +19,8 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _tagsCtrl = TextEditingController(); // comma-separated tags
+
+  String? _imagePath; // ✅ store selected image path
 
   @override
   void dispose() {
@@ -52,6 +55,7 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
       name: name,
       description: desc,
       tags: tags,
+      imagePath: _imagePath, // ✅ pass selected image path
     );
 
     // Return the new item back to the previous page
@@ -84,6 +88,19 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
+            // ✅ Image picker section
+            ImagePickerWidget(
+              imagePath: _imagePath,
+              emptyStateText: "Add a photo of the dish",
+              onImageSelected: (path) {
+                setState(() {
+                  _imagePath = path;
+                });
+              },
+            ),
+
+            const SizedBox(height: 16),
+
             TextField(
               controller: _nameCtrl,
               textInputAction: TextInputAction.next,

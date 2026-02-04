@@ -2,6 +2,7 @@
 // how a menu item looks
 // is a widget, allowing it to be reused in multiple locations
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/menu_item.dart';
 
@@ -17,6 +18,8 @@ class MenuItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -36,17 +39,30 @@ class MenuItemCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Thumbnail placeholder (swap to Image later)
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
+            // ✅ Thumbnail (image if exists, else placeholder)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4F6),
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                ),
+                child: hasImage
+                    ? Image.file(
+                  File(item.imagePath!),
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    // in case the file path is invalid / deleted
+                    return const Icon(Icons.restaurant,
+                        color: Color(0xFF6B7280));
+                  },
+                )
+                    : const Icon(Icons.restaurant, color: Color(0xFF6B7280)),
               ),
-              child: const Icon(Icons.restaurant, color: Color(0xFF6B7280)),
             ),
+
             const SizedBox(width: 12),
 
             // Text + tags

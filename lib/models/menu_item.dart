@@ -4,12 +4,14 @@ class MenuItem {
   final String description;
   final List<String> tags;
 
-  // For now we use a placeholder icon instead of real images.
-  // Later you can add: final String imageUrl; or final String assetPath;
+  // ✅ Local file path from image_picker (temporary, not persistent across reinstall)
+  final String? imagePath;
+
   const MenuItem({
     required this.name,
     required this.description,
     required this.tags,
+    this.imagePath, // ✅ add optional param
   });
 }
 
@@ -19,6 +21,7 @@ const mockMenuItems = <MenuItem>[
     name: "Chicken Porridge",
     description: "Warm, soft diet option",
     tags: ["Halal", "Soft Diet"],
+    // imagePath: null, // optional
   ),
   MenuItem(
     name: "Vegetarian Bee Hoon",

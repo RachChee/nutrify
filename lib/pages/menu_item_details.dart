@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../models/menu_item.dart';
@@ -27,6 +28,31 @@ class MenuItemDetailsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // ✅ Image (if any)
+          if (item.imagePath != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.file(
+                File(item.imagePath!),
+                height: 200,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            )
+          else
+            Container(
+              height: 200,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Center(
+                child: Icon(Icons.image_outlined, size: 60, color: Colors.grey),
+              ),
+            ),
+
+          const SizedBox(height: 16),
+
           // Title card
           Container(
             padding: const EdgeInsets.all(16),
@@ -97,7 +123,7 @@ class MenuItemDetailsPage extends StatelessWidget {
 
           const SizedBox(height: 16),
 
-          // Placeholder section for future fields (price, allergens, etc.)
+          // Notes card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
