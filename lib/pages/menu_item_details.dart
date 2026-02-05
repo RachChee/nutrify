@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../models/menu_item.dart';
@@ -28,26 +27,45 @@ class MenuItemDetailsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ✅ Image (if any)
+          // ✅ Image (consistent aspect ratio)
           if (item.imagePath != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: Image.file(
-                File(item.imagePath!),
-                height: 200,
-                width: double.infinity,
-                fit: BoxFit.cover,
+              child: AspectRatio(
+                aspectRatio: 16 / 9, // try 4/3 if you want taller photos
+                child: Image.asset(
+                  item.imagePath!, // e.g. assets/images/chicken_porridge.jpg
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: const Color(0xFFF3F4F6),
+                      child: const Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          size: 60,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             )
           else
-            Container(
-              height: 200,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Center(
-                child: Icon(Icons.image_outlined, size: 60, color: Colors.grey),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Container(
+                  color: const Color(0xFFF3F4F6),
+                  child: const Center(
+                    child: Icon(
+                      Icons.image_outlined,
+                      size: 60,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ),
               ),
             ),
 
@@ -137,9 +155,9 @@ class MenuItemDetailsPage extends StatelessWidget {
                 ),
               ],
             ),
-            child: Column(
+            child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Text(
                   "Notes",
                   style: TextStyle(

@@ -4,7 +4,7 @@ class MenuItem {
   final String description;
   final List<String> tags;
 
-  // ✅ Local file path from image_picker (temporary, not persistent across reinstall)
+  // Asset path OR local file path OR null
   final String? imagePath;
 
   const MenuItem({
@@ -21,21 +21,24 @@ const mockMenuItems = <MenuItem>[
     name: "Chicken Porridge",
     description: "Warm, soft diet option",
     tags: ["Halal", "Soft Diet"],
-    // imagePath: null, // optional
+    imagePath: "assets/images/chicken_porridge.jpg",
   ),
   MenuItem(
     name: "Vegetarian Bee Hoon",
     description: "Light meal with vegetables",
     tags: ["Vegetarian"],
+    imagePath: "assets/images/vegetarian_beehoon.jpg",
   ),
   MenuItem(
     name: "Fish Soup with Rice",
     description: "Clear soup, balanced protein",
     tags: ["No Pork", "Low Oil"],
+    imagePath: null,
   ),
   MenuItem(
     name: "Oatmeal with Banana",
     description: "High fibre breakfast option",
     tags: ["Vegetarian", "High Fibre"],
+    imagePath: null,
   ),
 ];
