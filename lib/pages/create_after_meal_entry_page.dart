@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../widgets/info_card.dart';
 import '../widgets/section_card.dart';
 import '../widgets/image_picker.dart';
+import '../store/menu_store.dart';
 
 class CreateAfterMealEntryPage extends StatefulWidget {
   final Patient patient;
@@ -88,7 +89,7 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
         backgroundColor: AppColors.paleYellow,
         foregroundColor: Colors.black,
         elevation: 0,
-        title: const Text("Before-meal Entry", style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text("Meal Entry", style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -109,7 +110,7 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
               child: DropdownButtonFormField<String>(
                 value: selectedMeal,
                 hint: const Text("Select Food"),
-                items: mealSuggestions
+                items: MenuStore.instance.mealNames
                     .map((name) => DropdownMenuItem<String>(
                           value: name,
                           child: Text(name),

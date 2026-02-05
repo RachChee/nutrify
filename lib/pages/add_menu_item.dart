@@ -5,8 +5,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/menu_item.dart';
+import '../store/menu_store.dart'; // ✅ NEW: store import
 import '../theme/app_colors.dart';
-import '../widgets/image_picker.dart'; // ✅ add this import (adjust path if needed)
+import '../widgets/image_picker.dart';
 
 class AddMenuItemPage extends StatefulWidget {
   const AddMenuItemPage({super.key});
@@ -20,7 +21,7 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
   final _descCtrl = TextEditingController();
   final _tagsCtrl = TextEditingController(); // comma-separated tags
 
-  String? _imagePath; // ✅ store selected image path
+  String? _imagePath;
 
   @override
   void dispose() {
@@ -55,15 +56,18 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
       name: name,
       description: desc,
       tags: tags,
-      imagePath: _imagePath, // ✅ pass selected image path
+      imagePath: _imagePath,
     );
 
-    // Return the new item back to the previous page
-    Navigator.pop(context, newItem);
+    // ✅ NEW: save into MenuStore (single source of truth)
+    MenuStore.instance.add(newItem);
+
+    // ✅ Return "changed = true" so previous page can refresh
+    Navigator.pop(context, true);
   }
 
   void _cancel() {
-    Navigator.pop(context); // returns null
+    Navigator.pop(context, false); // ✅ return false explicitly
   }
 
   @override
@@ -88,7 +92,6 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // ✅ Image picker section
             ImagePickerWidget(
               imagePath: _imagePath,
               emptyStateText: "Add a photo of the dish",
@@ -98,7 +101,6 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
                 });
               },
             ),
-
             const SizedBox(height: 16),
 
             TextField(
@@ -110,6 +112,7 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
               ),
             ),
             const SizedBox(height: 12),
+
             TextField(
               controller: _descCtrl,
               textInputAction: TextInputAction.next,
@@ -119,6 +122,7 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
               ),
             ),
             const SizedBox(height: 12),
+
             TextField(
               controller: _tagsCtrl,
               decoration: const InputDecoration(
@@ -126,7 +130,9 @@ class _AddMenuItemPageState extends State<AddMenuItemPage> {
                 hintText: "e.g. Halal, Soft Diet, Low Oil",
               ),
             ),
+
             const Spacer(),
+
             Row(
               children: [
                 Expanded(

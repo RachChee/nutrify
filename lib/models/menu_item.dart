@@ -1,4 +1,5 @@
 // lib/models/menu_item.dart
+
 class MenuItem {
   final String name;
   final String description;
@@ -11,7 +12,7 @@ class MenuItem {
     required this.name,
     required this.description,
     required this.tags,
-    this.imagePath, // ✅ add optional param
+    this.imagePath,
   });
 }
 
