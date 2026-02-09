@@ -1,4 +1,5 @@
 // lib/models/menu_item.dart
+// fake menu data, images are not compulsory
 
 class MenuItem {
   final String name;

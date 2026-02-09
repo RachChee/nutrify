@@ -3,9 +3,8 @@
 // TO NOTE: there is no persistent storage due to lack of database.
 
 import 'package:flutter/material.dart';
-
 import '../models/menu_item.dart';
-import '../store/menu_store.dart'; // ✅ NEW: store import
+import '../store/menu_store.dart';
 import '../theme/app_colors.dart';
 import '../widgets/image_picker.dart';
 
