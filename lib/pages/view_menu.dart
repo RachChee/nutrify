@@ -2,16 +2,16 @@
 // screen which displays a list of menu items
 // the actual UI page!!
 
-import 'package:flutter/material.dart'; // flutter's core UI
+import 'package:flutter/material.dart';
 
-import '../models/menu_item.dart'; // data (MenuItem + mockMenuItems)
-import '../theme/app_colors.dart'; // the app design
-import '../widgets/menu_item_card.dart'; // to reuse the item card
-import '../widgets/patient_search_bar.dart'; // reuse rachel's search bar
-import '../pages/add_menu_item.dart'; // add menu item page
-import '../widgets/add_new_button.dart'; // bottom right add new button widget
+import '../models/menu_item.dart'; // MenuItem type
+import '../store/menu_store.dart'; // ✅ NEW: shared menu store
+import '../theme/app_colors.dart';
+import '../widgets/menu_item_card.dart';
+import '../widgets/patient_search_bar.dart';
+import '../pages/add_menu_item.dart';
+import '../widgets/add_new_button.dart';
 import '../pages/menu_item_details.dart';
-
 
 class ViewMenuPage extends StatefulWidget {
   const ViewMenuPage({super.key});
@@ -24,25 +24,17 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
 
-  late List<MenuItem> _allItems;
-
-  @override
-  void initState() {
-    super.initState();
-    _allItems = List<MenuItem>.from(mockMenuItems);
-  }
-
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
   }
 
-  List<MenuItem> _filteredItems() {
+  List<MenuItem> _filteredItems(List<MenuItem> allItems) {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return _allItems;
+    if (q.isEmpty) return allItems;
 
-    return _allItems.where((m) {
+    return allItems.where((m) {
       final nameHit = m.name.toLowerCase().contains(q);
       final descHit = m.description.toLowerCase().contains(q);
       final tagHit = m.tags.any((t) => t.toLowerCase().contains(q));
@@ -51,25 +43,26 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
   }
 
   Future<void> _openAddMenuItemPage() async {
-    final newItem = await Navigator.push<MenuItem>(
+    // ✅ AddMenuItemPage now returns bool (true if saved, false if cancelled)
+    final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const AddMenuItemPage()),
     );
 
-    if (newItem != null) {
-      setState(() {
-        _allItems.insert(0, newItem);
-      });
+    if (changed == true) {
+      setState(() {}); // ✅ rebuild to fetch latest MenuStore list
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Added: ${newItem.name}")),
+        const SnackBar(content: Text("Menu item added.")),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = _filteredItems();
+    // ✅ Always pull latest list from MenuStore (single source of truth)
+    final allItems = MenuStore.instance.items;
+    final items = _filteredItems(allItems);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -83,7 +76,6 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
         ),
       ),
 
-      //Reusable widget button (from add_new_button.dart)
       floatingActionButton: AddNewButton(
         onPressed: _openAddMenuItemPage,
       ),
@@ -102,6 +94,7 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
             }),
           ),
           const SizedBox(height: 14),
+
           Text(
             "Menu Items (${items.length})",
             style: const TextStyle(
@@ -110,6 +103,7 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
             ),
           ),
           const SizedBox(height: 10),
+
           if (items.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 24),
@@ -138,7 +132,6 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
               ),
             ),
 
-          // space so last card won't be blocked by FAB
           const SizedBox(height: 90),
         ],
       ),

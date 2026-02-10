@@ -27,6 +27,50 @@ class MenuItemDetailsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // ✅ Image (consistent aspect ratio)
+          if (item.imagePath != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: AspectRatio(
+                aspectRatio: 16 / 9, // try 4/3 if you want taller photos
+                child: Image.asset(
+                  item.imagePath!, // e.g. assets/images/chicken_porridge.jpg
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: const Color(0xFFF3F4F6),
+                      child: const Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          size: 60,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            )
+          else
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Container(
+                  color: const Color(0xFFF3F4F6),
+                  child: const Center(
+                    child: Icon(
+                      Icons.image_outlined,
+                      size: 60,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          const SizedBox(height: 16),
+
           // Title card
           Container(
             padding: const EdgeInsets.all(16),
@@ -97,7 +141,7 @@ class MenuItemDetailsPage extends StatelessWidget {
 
           const SizedBox(height: 16),
 
-          // Placeholder section for future fields (price, allergens, etc.)
+          // Notes card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -111,9 +155,9 @@ class MenuItemDetailsPage extends StatelessWidget {
                 ),
               ],
             ),
-            child: Column(
+            child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Text(
                   "Notes",
                   style: TextStyle(

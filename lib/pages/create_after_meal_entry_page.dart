@@ -6,6 +6,10 @@ import '../theme/app_colors.dart';
 import '../widgets/info_card.dart';
 import '../widgets/section_card.dart';
 import '../widgets/image_picker.dart';
+import '../store/menu_store.dart';
+
+// ✅ Processing page (make sure filename matches)
+import '../pages/processing_after_meal.dart';
 
 class CreateAfterMealEntryPage extends StatefulWidget {
   final Patient patient;
@@ -31,15 +35,19 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
   @override
   void initState() {
     super.initState();
-    // Load existing entry if available
+
+    // Load existing entry if available (for editing view)
     final existingEntry = EntryStore.instance.get(
       widget.patient.id,
       widget.day,
       widget.mealType,
     );
+
     if (existingEntry != null) {
       notesCtrl.text = existingEntry.notes ?? '';
       selectedMeal = existingEntry.selectedMeal;
+      // If you later store imagePath in MealEntry, you can load here too:
+      // imagePath = existingEntry.imagePath;
     }
   }
 
@@ -49,22 +57,49 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
     super.dispose();
   }
 
-  void _save() {
-    final entry = MealEntry(
-      patientId: widget.patient.id,
-      day: dateOnly(widget.day),
-      mealType: widget.mealType,
-      createdAt: DateTime.now(),
-      notes: notesCtrl.text.trim(),
-      percentEaten: null,
-      selectedMeal: selectedMeal,
+  Future<void> _save() async {
+    // Require meal title
+    if (selectedMeal == null || selectedMeal!.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please select a meal title.")),
+      );
+      return;
+    }
+
+    // ✅ DO NOT save/upsert here.
+    // Only commit when user presses "Done" on the final result page.
+
+    final confirmed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProcessingAfterMealPage(
+          imagePath: imagePath,
+
+          // identify which entry to save to
+          patientId: widget.patient.id,
+          day: widget.day,
+          mealType: widget.mealType,
+
+          // draft info to commit if user presses Done
+          notes: notesCtrl.text.trim(),
+          selectedMeal: selectedMeal!,
+        ),
+      ),
     );
-    EntryStore.instance.upsert(entry);
-    Navigator.pop(context, true);
+
+    // ✅ Only if user pressed Done (confirmed == true)
+    // then close this page and tell main page to refresh (timer -> tick)
+    if (confirmed == true && mounted) {
+      Navigator.pop(context, true);
+    }
+    // If confirmed is null/false, do nothing (user backed out) -> no save
   }
 
   String _fmt(DateTime d) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
@@ -88,41 +123,39 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
         backgroundColor: AppColors.paleYellow,
         foregroundColor: Colors.black,
         elevation: 0,
-        title: const Text("Before-meal Entry", style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text(
+          "Meal Entry",
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: ListView(
           children: [
-            // Info card with date, patient, meal
             InfoCard(rows: [
               ("Date", _fmt(widget.day)),
               ("Patient", "${widget.patient.name} (${widget.patient.room})"),
               ("Meal", widget.mealType.label),
             ]),
-            
             const SizedBox(height: 12),
 
-            // Meal title dropdown
             SectionCard(
               title: "Meal title *",
               child: DropdownButtonFormField<String>(
                 value: selectedMeal,
                 hint: const Text("Select Food"),
-                items: mealSuggestions
+                items: MenuStore.instance.mealNames
                     .map((name) => DropdownMenuItem<String>(
-                          value: name,
-                          child: Text(name),
-                        ))
+                  value: name,
+                  child: Text(name),
+                ))
                     .toList(),
                 onChanged: (val) => setState(() => selectedMeal = val),
                 decoration: _dec("Select Food"),
               ),
             ),
-
             const SizedBox(height: 12),
 
-            // Upload image section
             SectionCard(
               title: "Upload image",
               child: ImagePickerWidget(
@@ -134,10 +167,8 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
                 },
               ),
             ),
-
             const SizedBox(height: 12),
 
-            // Additional remarks
             SectionCard(
               title: "Additional remarks (optional)",
               child: TextField(
@@ -146,22 +177,25 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
                 decoration: _dec("Enter remarks"),
               ),
             ),
-
             const SizedBox(height: 16),
 
-            // Save button
             SizedBox(
               height: 52,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.lightMint,
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 onPressed: _save,
                 child: const Text(
-                  "Save Entry",
-                  style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black),
+                  "Continue",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Colors.black,
+                  ),
                 ),
               ),
             ),
