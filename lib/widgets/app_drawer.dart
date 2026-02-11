@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../pages/main_page.dart';
 import '../pages/view_menu.dart';
+import '../pages/test_supabase_page.dart'; // Add this import
 
 class AppDrawer extends StatelessWidget {
   final VoidCallback onShowInfo;
@@ -75,6 +76,21 @@ class AppDrawer extends StatelessWidget {
               leading: const Icon(Icons.settings_outlined),
               title: const Text("Settings"),
               onTap: () => _comingSoon(context, "Settings"),
+            ),
+
+            const Divider(height: 16),
+
+            // Test Supabase Connection - NEW!
+            ListTile(
+              leading: const Icon(Icons.science_outlined),
+              title: const Text("Test Supabase"),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const TestSupabasePage()),
+                );
+              },
             ),
 
             const Divider(height: 16),

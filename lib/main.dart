@@ -1,7 +1,15 @@
 import 'package:flutter/material.dart';
 import 'pages/main_page.dart';
+import 'supabase/supabase_config.dart';
 
-void main() => runApp(const MyApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize Supabase
+  await SupabaseConfig.initialize();
+  
+  runApp(const MyApp());
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});

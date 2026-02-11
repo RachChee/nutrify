@@ -23,6 +23,28 @@ class ViewMenuPage extends StatefulWidget {
 class _ViewMenuPageState extends State<ViewMenuPage> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
+  
+  // NEW: Loading state
+  bool _isLoading = true;
+  List<MenuItem> _allItems = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMenuItems();
+  }
+
+  // NEW: Load from Supabase
+  Future<void> _loadMenuItems() async {
+    setState(() => _isLoading = true);
+    
+    await MenuStore.instance.loadFromSupabase();
+    
+    setState(() {
+      _allItems = MenuStore.instance.items;
+      _isLoading = false;
+    });
+  }
 
   @override
   void dispose() {
@@ -30,11 +52,11 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
     super.dispose();
   }
 
-  List<MenuItem> _filteredItems(List<MenuItem> allItems) {
+  List<MenuItem> _filteredItems() {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return allItems;
+    if (q.isEmpty) return _allItems;
 
-    return allItems.where((m) {
+    return _allItems.where((m) {
       final nameHit = m.name.toLowerCase().contains(q);
       final descHit = m.description.toLowerCase().contains(q);
       final tagHit = m.tags.any((t) => t.toLowerCase().contains(q));
@@ -50,7 +72,8 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
     );
 
     if (changed == true) {
-      setState(() {}); // ✅ rebuild to fetch latest MenuStore list
+      // Reload from Supabase to get the new item
+      await _loadMenuItems();
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Menu item added.")),
@@ -60,9 +83,7 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
 
   @override
   Widget build(BuildContext context) {
-    // ✅ Always pull latest list from MenuStore (single source of truth)
-    final allItems = MenuStore.instance.items;
-    final items = _filteredItems(allItems);
+    final items = _filteredItems();
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -74,6 +95,14 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
           "Food Menu",
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
+        actions: [
+          // NEW: Refresh button
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadMenuItems,
+            tooltip: 'Refresh menu',
+          ),
+        ],
       ),
 
       floatingActionButton: AddNewButton(
@@ -81,60 +110,62 @@ class _ViewMenuPageState extends State<ViewMenuPage> {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
 
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          PatientSearchBar(
-            controller: _searchCtrl,
-            hintText: "Search menu (name / tags)",
-            onChanged: (v) => setState(() => _query = v),
-            onClear: () => setState(() {
-              _searchCtrl.clear();
-              _query = '';
-            }),
-          ),
-          const SizedBox(height: 14),
-
-          Text(
-            "Menu Items (${items.length})",
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-              color: AppColors.textDark,
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          if (items.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: Center(
-                child: Text(
-                  "No menu items found.",
-                  style: TextStyle(color: AppColors.textMuted),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                PatientSearchBar(
+                  controller: _searchCtrl,
+                  hintText: "Search menu (name / tags)",
+                  onChanged: (v) => setState(() => _query = v),
+                  onClear: () => setState(() {
+                    _searchCtrl.clear();
+                    _query = '';
+                  }),
                 ),
-              ),
-            )
-          else
-            ...items.map(
-                  (m) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: MenuItemCard(
-                  item: m,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => MenuItemDetailsPage(item: m),
+                const SizedBox(height: 14),
+
+                Text(
+                  "Menu Items (${items.length})",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 24),
+                    child: Center(
+                      child: Text(
+                        "No menu items found.",
+                        style: TextStyle(color: AppColors.textMuted),
                       ),
-                    );
-                  },
-                ),
-              ),
-            ),
+                    ),
+                  )
+                else
+                  ...items.map(
+                    (m) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: MenuItemCard(
+                        item: m,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MenuItemDetailsPage(item: m),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
 
-          const SizedBox(height: 90),
-        ],
-      ),
+                const SizedBox(height: 90),
+              ],
+            ),
     );
   }
 }

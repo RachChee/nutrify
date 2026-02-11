@@ -14,6 +14,7 @@ class ProcessingAfterMealPage extends StatefulWidget {
 
   final String notes;
   final String selectedMeal;
+  final int? foodId; // NEW: food_id from database
 
   const ProcessingAfterMealPage({
     super.key,
@@ -23,6 +24,7 @@ class ProcessingAfterMealPage extends StatefulWidget {
     required this.mealType,
     required this.notes,
     required this.selectedMeal,
+    this.foodId, // NEW
   });
 
   @override
@@ -75,6 +77,7 @@ class _ProcessingAfterMealPageState extends State<ProcessingAfterMealPage> {
           mealType: widget.mealType,
           notes: widget.notes,
           selectedMeal: widget.selectedMeal,
+          foodId: widget.foodId, // NEW: Pass foodId to result page
         ),
       ),
     );
