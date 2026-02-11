@@ -14,6 +14,7 @@ class AfterMealResultPage extends StatelessWidget {
 
   final String notes;
   final String selectedMeal;
+  final int? foodId; // NEW: food_id from database
 
   const AfterMealResultPage({
     super.key,
@@ -24,6 +25,7 @@ class AfterMealResultPage extends StatelessWidget {
     required this.mealType,
     required this.notes,
     required this.selectedMeal,
+    this.foodId, // NEW
   });
 
   @override
@@ -126,7 +128,7 @@ class AfterMealResultPage extends StatelessWidget {
                     ),
                   ),
                   onPressed: () {
-                    // ✅ SAVE ONLY HERE (Done)
+                    // ✅ SAVE ONLY HERE (Done) - NOW WITH FOOD_ID!
                     final entry = MealEntry(
                       patientId: patientId,
                       day: dateOnly(day),
@@ -135,6 +137,8 @@ class AfterMealResultPage extends StatelessWidget {
                       notes: notes,
                       selectedMeal: selectedMeal,
                       percentEaten: percentEaten,
+                      foodId: foodId, // NEW: Save food_id to database
+                      afterImageUrl: imagePath, // Will be URL after image upload is implemented
                     );
 
                     EntryStore.instance.upsert(entry);

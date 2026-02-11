@@ -9,6 +9,7 @@ import '../widgets/patient_checklist_card.dart';
 import '../store/entry_store.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/patient_search_bar.dart';
+import '../services/patient_repository.dart'; // NEW IMPORT
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
@@ -24,17 +25,41 @@ class _MainPageState extends State<MainPage> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
 
+  // NEW: State for Supabase data
+  List<Patient> _allPatients = [];
+  bool _isLoading = true;
+  int _refreshKey = 0; // NEW: Force rebuild of patient cards
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPatients();
+  }
+
+  // NEW: Load patients from Supabase
+  Future<void> _loadPatients() async {
+    setState(() => _isLoading = true);
+    
+    final patients = await PatientRepository.fetchPatients();
+    
+    setState(() {
+      _allPatients = patients;
+      _isLoading = false;
+    });
+  }
+
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
   }
 
+  // UPDATED: Filter from loaded patients
   List<Patient> _filteredPatients() {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return mockPatients;
+    if (q.isEmpty) return _allPatients;
 
-    return mockPatients.where((p) {
+    return _allPatients.where((p) {
       return p.name.toLowerCase().contains(q) ||
           p.room.toLowerCase().contains(q);
     }).toList();
@@ -87,7 +112,7 @@ class _MainPageState extends State<MainPage> {
           'MealTracker Prototype\n\n'
           '• Track patient meals\n'
           '• Change dates\n'
-          '• In-memory data only',
+          '• Connected to Supabase!', // UPDATED
         ),
         actions: [
           TextButton(
@@ -114,7 +139,8 @@ class _MainPageState extends State<MainPage> {
     );
 
     if (changed == true) {
-      setState(() {});
+      // Increment key to force patient cards to rebuild
+      setState(() => _refreshKey++);
     }
   }
 
@@ -179,6 +205,12 @@ class _MainPageState extends State<MainPage> {
         ),
 
         actions: [
+          // NEW: Refresh button
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadPatients,
+            tooltip: 'Refresh patients',
+          ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
             onPressed: _confirmClear,
@@ -187,59 +219,62 @@ class _MainPageState extends State<MainPage> {
         ],
       ),
 
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _SummaryHeader(
-            day: selectedDay,
-            onTapDate: _openDayPicker,
-          ),
-          const SizedBox(height: 14),
-
-          // ✅ Search bar widget (separate file)
-          PatientSearchBar(
-            controller: _searchCtrl,
-            hintText: "Search patient (name / room)",
-            onChanged: (v) => setState(() => _query = v),
-            onClear: () => setState(() {
-              _searchCtrl.clear();
-              _query = '';
-            }),
-          ),
-
-          const SizedBox(height: 14),
-
-          Text(
-            "Patients (${patients.length})",
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF374151),
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          if (patients.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: Center(
-                child: Text(
-                  "No patients found.",
-                  style: TextStyle(color: Color(0xFF6B7280)),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator()) // NEW: Loading state
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _SummaryHeader(
+                  day: selectedDay,
+                  onTapDate: _openDayPicker,
                 ),
-              ),
-            )
-          else
-            ...patients.map(
-              (p) => PatientChecklistCard(
-                patient: p,
-                day: selectedDay,
-                onTapMeal: (meal) => _openMealSheet(p, meal),
-              ),
-            ),
+                const SizedBox(height: 14),
 
-          const SizedBox(height: 24),
-        ],
-      ),
+                // ✅ Search bar widget (separate file)
+                PatientSearchBar(
+                  controller: _searchCtrl,
+                  hintText: "Search patient (name / room)",
+                  onChanged: (v) => setState(() => _query = v),
+                  onClear: () => setState(() {
+                    _searchCtrl.clear();
+                    _query = '';
+                  }),
+                ),
+
+                const SizedBox(height: 14),
+
+                Text(
+                  "Patients (${patients.length})",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF374151),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                if (patients.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 24),
+                    child: Center(
+                      child: Text(
+                        "No patients found.",
+                        style: TextStyle(color: Color(0xFF6B7280)),
+                      ),
+                    ),
+                  )
+                else
+                  ...patients.map(
+                    (p) => PatientChecklistCard(
+                      key: ValueKey('${p.id}-$_refreshKey'), // Force rebuild
+                      patient: p,
+                      day: selectedDay,
+                      onTapMeal: (meal) => _openMealSheet(p, meal),
+                    ),
+                  ),
+
+                const SizedBox(height: 24),
+              ],
+            ),
     );
   }
 }
