@@ -16,9 +16,16 @@ class MenuItemCard extends StatelessWidget {
     this.onTap,
   });
 
+  // Check if imagePath is a URL or local file path
+  bool _isUrl(String? path) {
+    if (path == null || path.isEmpty) return false;
+    return path.startsWith('http://') || path.startsWith('https://');
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
+    final isUrl = _isUrl(item.imagePath);
 
     return InkWell(
       onTap: onTap,
@@ -50,15 +57,35 @@ class MenuItemCard extends StatelessWidget {
                   border: Border.all(color: const Color(0xFFE5E7EB)),
                 ),
                 child: hasImage
-                    ? Image.file(
-                  File(item.imagePath!),
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    // in case the file path is invalid / deleted
-                    return const Icon(Icons.restaurant,
-                        color: Color(0xFF6B7280));
-                  },
-                )
+                    ? (isUrl
+                        // Load from URL (Supabase Storage)
+                        ? Image.network(
+                            item.imagePath!,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return const Center(
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              );
+                            },
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Icon(Icons.restaurant,
+                                  color: Color(0xFF6B7280));
+                            },
+                          )
+                        // Load from local file (backward compatibility)
+                        : Image.file(
+                            File(item.imagePath!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Icon(Icons.restaurant,
+                                  color: Color(0xFF6B7280));
+                            },
+                          ))
                     : const Icon(Icons.restaurant, color: Color(0xFF6B7280)),
               ),
             ),

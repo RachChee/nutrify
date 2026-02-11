@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../models/menu_item.dart';
@@ -11,8 +12,17 @@ class MenuItemDetailsPage extends StatelessWidget {
     required this.item,
   });
 
+  // Check if imagePath is a URL or local file path
+  bool _isUrl(String? path) {
+    if (path == null || path.isEmpty) return false;
+    return path.startsWith('http://') || path.startsWith('https://');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
+    final isUrl = _isUrl(item.imagePath);
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -28,46 +38,67 @@ class MenuItemDetailsPage extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           // ✅ Image (consistent aspect ratio)
-          if (item.imagePath != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: AspectRatio(
-                aspectRatio: 16 / 9, // try 4/3 if you want taller photos
-                child: Image.asset(
-                  item.imagePath!, // e.g. assets/images/chicken_porridge.jpg
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: AspectRatio(
+              aspectRatio: 16 / 9, // try 4/3 if you want taller photos
+              child: hasImage
+                  ? (isUrl
+                      // Load from URL (Supabase Storage)
+                      ? Image.network(
+                          item.imagePath!,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, loadingProgress) {
+                            if (loadingProgress == null) return child;
+                            return Container(
+                              color: const Color(0xFFF3F4F6),
+                              child: const Center(
+                                child: CircularProgressIndicator(),
+                              ),
+                            );
+                          },
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              color: const Color(0xFFF3F4F6),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  size: 60,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            );
+                          },
+                        )
+                      // Load from local file (backward compatibility)
+                      : Image.file(
+                          File(item.imagePath!),
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              color: const Color(0xFFF3F4F6),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  size: 60,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            );
+                          },
+                        ))
+                  : Container(
                       color: const Color(0xFFF3F4F6),
                       child: const Center(
                         child: Icon(
-                          Icons.broken_image_outlined,
+                          Icons.image_outlined,
                           size: 60,
                           color: Colors.grey,
                         ),
                       ),
-                    );
-                  },
-                ),
-              ),
-            )
-          else
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Container(
-                  color: const Color(0xFFF3F4F6),
-                  child: const Center(
-                    child: Icon(
-                      Icons.image_outlined,
-                      size: 60,
-                      color: Colors.grey,
                     ),
-                  ),
-                ),
-              ),
             ),
+          ),
 
           const SizedBox(height: 16),
 
