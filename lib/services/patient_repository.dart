@@ -2,12 +2,13 @@ import '../models/patient.dart';
 import '../supabase/supabase_config.dart';
 
 class PatientRepository {
+  static const String _mealEntriesTable = 'meal_entry';
+  static const String _mealEntryPk = 'meal_entry_id';
+
   static Future<List<Patient>> fetchPatients() async {
     try {
-      final response = await supabase
-          .from('patients')
-          .select()
-          .order('patient_id');
+      final response =
+      await supabase.from('patients').select().order('patient_id');
 
       final List<dynamic> data = response as List<dynamic>;
 
@@ -41,6 +42,15 @@ class PatientRepository {
     } catch (e) {
       print('Error searching patients: $e');
       return mockPatients;
+    }
+  }
+  // clears all meal entry
+  static Future<void> clearAllMealEntries() async {
+    try {
+      await supabase.from(_mealEntriesTable).delete().gt(_mealEntryPk, 0);
+    } catch (e) {
+      print('Error clearing all meal entries: $e');
+      rethrow;
     }
   }
 }

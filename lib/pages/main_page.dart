@@ -122,6 +122,54 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
+  Future<void> _confirmAndClearAllMealEntries() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Clear all meal entries?'),
+        content: const Text(
+          'This will permanently delete all meal entries.\n\n'
+              'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(
+                color: Colors.red,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true) return;
+
+    try {
+      await PatientRepository.clearAllMealEntries();
+
+      if (!mounted) return;
+
+      setState(() => _refreshKey++);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('All meal entries cleared.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to clear entries: $e')),
+      );
+    }
+  }
+
   Future<void> _openMealSheet(Patient p, MealType meal) async {
     final changed = await showModalBottomSheet<bool>(
       context: context,
@@ -181,6 +229,12 @@ class _MainPageState extends State<MainPage> {
           ),
         ),
         actions: [
+          // ✅ Re-added delete button beside refresh
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _confirmAndClearAllMealEntries,
+            tooltip: 'Clear all meal entries',
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadPatients,
