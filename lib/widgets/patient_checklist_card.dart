@@ -123,7 +123,7 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      "Room ${widget.patient.room}",
+                      "${widget.patient.room}",
                       style: const TextStyle(color: Color(0xFF6B7280)),
                     ),
                   ],
