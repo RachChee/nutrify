@@ -163,7 +163,7 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
                 children: [
                   InfoCard(rows: [
                     ("Date", _fmt(widget.day)),
-                    ("Patient", "${widget.patient.name} (${widget.patient.room})"),
+                    ("Patient", "${widget.patient.name} (${widget.patient.roomDisplay})"),
                     ("Meal", widget.mealType.label),
                   ]),
                   const SizedBox(height: 12),

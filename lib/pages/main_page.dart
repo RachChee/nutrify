@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 
 import '../models/meal_entry.dart';
 import '../models/patient.dart';
-import '../sheets/meal_action_sheet.dart';
-import '../theme/app_colors.dart';
-import '../widgets/patient_checklist_card.dart';
-import '../widgets/app_drawer.dart';
-import '../widgets/patient_search_bar.dart';
-import '../services/patient_repository.dart';
+import '../models/patient_filter.dart';
 import '../pages/edit_meal_entry.dart';
+import '../services/patient_repository.dart';
+import '../sheets/meal_action_sheet.dart';
+import '../sheets/patient_filter_sheet.dart';
+import '../theme/app_colors.dart';
+import '../widgets/app_drawer.dart';
+import '../widgets/patient_checklist_card.dart';
+import '../widgets/patient_search_bar.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
@@ -30,6 +32,9 @@ class _MainPageState extends State<MainPage> {
   List<Patient> _allPatients = [];
   bool _isLoading = true;
   int _refreshKey = 0;
+
+  // ✅ CHANGED: filter state is stored here
+  PatientFilter _filter = const PatientFilter();
 
   @override
   void initState() {
@@ -55,13 +60,74 @@ class _MainPageState extends State<MainPage> {
     super.dispose();
   }
 
+  // ✅ CHANGED: added method to open the filter sheet
+  Future<void> _openFilterSheet() async {
+    final result = await showModalBottomSheet<PatientFilter>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withOpacity(0.35),
+      builder: (_) => PatientFilterSheet(
+        initial: _filter,
+        patients: _allPatients,
+      ),
+    );
+
+    if (result != null && mounted) {
+      setState(() => _filter = result);
+    }
+  }
+
+  // helper to extract room number (middle part) from p.roomDisplay string IF needed
+  // Example: "Room Blk A03-02-05" or "A03-02-05" -> "02"
+  String _roomNoFromPatient(Patient p) {
+    final raw = p.roomDisplay.trim();
+    final match = RegExp(r'([A-Z])(\d{2})-(\d{2})-(\d{2})').firstMatch(raw);
+    return match?.group(3) ?? '';
+  }
+
+  // ✅ CHANGED: replaced old search-only filter with search + cascading filter
+  // Cascading behavior:
+  // - Block is the only "required" key for filtering
+  // - Level and Room are optional and only applied if user selected them
   List<Patient> _filteredPatients() {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return _allPatients;
 
     return _allPatients.where((p) {
-      return p.name.toLowerCase().contains(q) ||
-          p.room.toLowerCase().contains(q);
+      final name = p.name.toLowerCase();
+      final roomStr = p.roomDisplay.toLowerCase();
+
+      // ✅ CHANGED: search always works
+      final matchesSearch =
+          q.isEmpty || name.contains(q) || roomStr.contains(q);
+
+      // ✅ CHANGED: if user did not select any block, do NOT apply filter (search only)
+      if (_filter.blocks.isEmpty) {
+        return matchesSearch;
+      }
+
+      // ✅ CHANGED: use actual DB columns from Patient model (no parsing display string)
+      final block = p.block.trim(); // from DB "block"
+      final level = p.floor.trim(); // from DB "floor"
+
+      // ✅ CHANGED: room number extraction (only used if room filter selected)
+      final roomNo = _roomNoFromPatient(p);
+
+      // ✅ CHANGED: filter by block (mandatory once filtering is active)
+      if (!_filter.blocks.contains(block)) return false;
+
+      // ✅ CHANGED: filter by level only if user selected levels
+      if (_filter.levels.isNotEmpty && !_filter.levels.contains(level)) {
+        return false;
+      }
+
+      // ✅ CHANGED: filter by room only if user selected rooms
+      // (Sheet enforces room selection only after block+level chosen)
+      if (_filter.rooms.isNotEmpty && !_filter.rooms.contains(roomNo)) {
+        return false;
+      }
+
+      return matchesSearch;
     }).toList();
   }
 
@@ -122,6 +188,7 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
+  // ✅ (already added earlier) Clear all meal entries (delete button)
   Future<void> _confirmAndClearAllMealEntries() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -156,7 +223,6 @@ class _MainPageState extends State<MainPage> {
       await PatientRepository.clearAllMealEntries();
 
       if (!mounted) return;
-
       setState(() => _refreshKey++);
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -174,13 +240,8 @@ class _MainPageState extends State<MainPage> {
     final changed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-
-      // ✅ This removes the default white sheet material background
       backgroundColor: Colors.transparent,
-
-      // ✅ Dim background (grey overlay)
       barrierColor: Colors.black.withOpacity(0.35),
-
       builder: (_) => MealActionSheet(
         patient: p,
         day: selectedDay,
@@ -229,7 +290,6 @@ class _MainPageState extends State<MainPage> {
           ),
         ),
         actions: [
-          // ✅ Re-added delete button beside refresh
           IconButton(
             icon: const Icon(Icons.delete_outline),
             onPressed: _confirmAndClearAllMealEntries,
@@ -250,15 +310,52 @@ class _MainPageState extends State<MainPage> {
         children: [
           _SummaryHeader(day: selectedDay, onTapDate: _openDayPicker),
           const SizedBox(height: 14),
-          PatientSearchBar(
-            controller: _searchCtrl,
-            hintText: "Search patient (name / room)",
-            onChanged: (v) => setState(() => _query = v),
-            onClear: () => setState(() {
-              _searchCtrl.clear();
-              _query = '';
-            }),
+
+          //Search bar wrapped in a Row, with filter button beside it
+          Row(
+            children: [
+              Expanded(
+                child: PatientSearchBar(
+                  controller: _searchCtrl,
+                  hintText: "Search patient (name / room)",
+                  onChanged: (v) => setState(() => _query = v),
+                  onClear: () => setState(() {
+                    _searchCtrl.clear();
+                    _query = '';
+                  }),
+                ),
+              ),
+
+              //Filter button!!
+              IconButton(
+                onPressed: _openFilterSheet,
+                tooltip: 'Filters',
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(Icons.filter_list),
+
+                    //Shows red dot when filter is active (block selected)
+                    if (_filter.isActive)
+                      Positioned(
+                        right: -2,
+                        top: -2,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: const BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
+
+
           const SizedBox(height: 14),
           Text(
             "Patients (${patients.length})",

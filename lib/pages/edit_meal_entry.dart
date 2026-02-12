@@ -82,7 +82,7 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
         _error = null;
       });
 
-      // 1) Load meal_entry (and patient via relationship if you have it)
+      // 1) Load meal_entry
       final row = await Supabase.instance.client
           .from('meal_entry')
           .select('''
@@ -114,22 +114,21 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
 
       _notesCtrl.text = row['notes']?.toString() ?? '';
 
-      // 2) Load patient
+      // 2) Load patient (structured fields)
       final pRow = await Supabase.instance.client
           .from('patients')
           .select('patient_id, name, block, floor, room, bed')
           .eq('patient_id', patientId)
           .single();
 
+      // ✅ CHANGED: build Patient using structured fields (no more "room:" string)
       _patient = Patient(
         id: (pRow['patient_id']).toString(),
         name: (pRow['name'] ?? '').toString(),
-        room: _formatLocation(
-          block: pRow['block']?.toString(),
-          floor: pRow['floor']?.toString(),
-          room: pRow['room']?.toString(),
-          bed: pRow['bed']?.toString(),
-        ),
+        block: (pRow['block'] ?? '').toString(),
+        floor: (pRow['floor'] ?? '').toString(),
+        roomNo: (pRow['room'] ?? '').toString(),
+        bed: (pRow['bed'] ?? '').toString(),
       );
 
       // 3) Load menu items filtered by meal type (same as Create page)
@@ -163,7 +162,6 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
   Future<void> _loadMenuItemsFiltered() async {
     setState(() => _isLoadingMenu = true);
     try {
-      // If your MenuStore expects dbValue like "breakfast/lunch/dinner"
       final items = await MenuStore.instance.getItemsForMealType(_mealTypeDb);
       setState(() {
         _availableMenuItems = items;
@@ -195,20 +193,6 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
     }
   }
 
-  String _formatLocation({
-    String? block,
-    String? floor,
-    String? room,
-    String? bed,
-  }) {
-    final parts = <String>[];
-    if ((block ?? '').trim().isNotEmpty) parts.add('Block ${block!.trim()}');
-    if ((floor ?? '').trim().isNotEmpty) parts.add('L${floor!.trim()}');
-    if ((room ?? '').trim().isNotEmpty) parts.add('Room ${room!.trim()}');
-    if ((bed ?? '').trim().isNotEmpty) parts.add('Bed ${bed!.trim()}');
-    return parts.isEmpty ? '—' : parts.join(' • ');
-  }
-
   bool _isNetworkImage(String? s) =>
       s != null && (s.startsWith('http://') || s.startsWith('https://'));
 
@@ -222,7 +206,8 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
           BoxShadow(
             blurRadius: 14,
             offset: const Offset(0, 8),
-            color: Colors.black.withOpacity(0.06),
+            // ✅ CHANGED: withOpacity -> withValues(alpha: )
+            color: Colors.black.withValues(alpha: 0.06),
           ),
         ],
       ),
@@ -296,8 +281,8 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
   }
 
   bool get _imageChanged {
-    // If removed or changed path/url
-    if (_imageRemoved && (_existingAfterImage != null && _existingAfterImage!.isNotEmpty)) {
+    if (_imageRemoved &&
+        (_existingAfterImage != null && _existingAfterImage!.isNotEmpty)) {
       return true;
     }
     final a = _existingAfterImage ?? '';
@@ -305,7 +290,8 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
     return a != b;
   }
 
-  bool get _notesChanged => (_notesCtrl.text.trim()) != ((_entryRow?['notes'] ?? '').toString());
+  bool get _notesChanged =>
+      (_notesCtrl.text.trim()) != ((_entryRow?['notes'] ?? '').toString());
 
   // ----------------------------
   // Save
@@ -313,7 +299,6 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
   Future<void> _saveChanges() async {
     if (_saving) return;
 
-    // food required (same as create)
     if (_availableMenuItems.isNotEmpty && _selectedMenuItem == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Please select a food item.")),
@@ -326,45 +311,37 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
     try {
       final newFoodId = _selectedMenuItem?.id;
 
-      // If food OR image changed -> rerun processing + result (logical)
       if (_foodChanged || _imageChanged) {
         final confirmed = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
             builder: (_) => ProcessingAfterMealPage(
-              imagePath: _afterImagePathOrUrl, // local path likely
+              imagePath: _afterImagePathOrUrl,
               patientId: _patient!.id,
               day: _mealDate,
               mealType: _mealTypeFromDb(_mealTypeDb),
               notes: _notesCtrl.text.trim(),
-              selectedMeal: _selectedMenuItem?.name ?? (_existingFoodName ?? ''),
+              selectedMeal:
+              _selectedMenuItem?.name ?? (_existingFoodName ?? ''),
               foodId: newFoodId ?? _existingFoodId,
             ),
           ),
         );
 
-        if (confirmed == true && mounted) {
-          // ProcessingAfterMealPage + AfterMealResultPage flow should have written the entry.
-          // But since you're now Supabase-based, ensure DB update below still happens for food + notes + image.
-          // We keep it consistent by updating the row too.
-        } else {
-          // user cancelled out from processing/result
+        if (confirmed != true) {
           setState(() => _saving = false);
           return;
         }
       }
 
-      // Update DB (notes/food/image). Percent eaten is READ-ONLY here.
       final update = <String, dynamic>{
         'food_id': newFoodId ?? _existingFoodId,
         'notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
-        'after_image_url': _afterImagePathOrUrl, // if you later upload to storage, store URL here
-        // Nurse automation: treat nurse_id as "last updated by"
+        'after_image_url': _afterImagePathOrUrl,
         'nurse_id': widget.currentNurseId,
         'updated_at': DateTime.now().toIso8601String(),
       };
 
-      // If image removed, set to null explicitly
       if (_imageRemoved) {
         update['after_image_url'] = null;
       }
@@ -393,7 +370,6 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
     if (mounted) setState(() => _saving = false);
   }
 
-  // Convert db string to your enum MealType
   MealType _mealTypeFromDb(String db) {
     switch (db.toLowerCase()) {
       case 'breakfast':
@@ -419,7 +395,8 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
           backgroundColor: AppColors.paleYellow,
           foregroundColor: Colors.black,
           elevation: 0,
-          title: const Text("Edit meal entry", style: TextStyle(fontWeight: FontWeight.w800)),
+          title: const Text("Edit meal entry",
+              style: TextStyle(fontWeight: FontWeight.w800)),
         ),
         body: const Center(child: CircularProgressIndicator()),
       );
@@ -432,7 +409,8 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
           backgroundColor: AppColors.paleYellow,
           foregroundColor: Colors.black,
           elevation: 0,
-          title: const Text("Edit meal entry", style: TextStyle(fontWeight: FontWeight.w800)),
+          title: const Text("Edit meal entry",
+              style: TextStyle(fontWeight: FontWeight.w800)),
         ),
         body: Center(
           child: Padding(
@@ -444,9 +422,12 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
     }
 
     final patientName = _patient?.name ?? '—';
-    final patientLoc = _patient?.room ?? '—';
 
-    final headerLine = "${_mealTypeLabel(_mealTypeDb)} • ${_fmtDate(_mealDate)}";
+    // ✅ CHANGED: use roomDisplay (new model) instead of patient.room
+    final patientLoc = _patient?.roomDisplay ?? '—';
+
+    final headerLine =
+        "${_mealTypeLabel(_mealTypeDb)} • ${_fmtDate(_mealDate)}";
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -454,10 +435,9 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
         backgroundColor: AppColors.paleYellow,
         foregroundColor: Colors.black,
         elevation: 0,
-        title: const Text("Edit meal entry", style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text("Edit meal entry",
+            style: TextStyle(fontWeight: FontWeight.w800)),
       ),
-
-      // ✅ fixed bottom save button
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -480,17 +460,16 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
               )
                   : const Text(
                 "Save changes",
-                style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black),
+                style: TextStyle(
+                    fontWeight: FontWeight.w900, color: Colors.black),
               ),
             ),
           ),
         ),
       ),
-
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Patient card (read-only)
           _card(
             child: Row(
               children: [
@@ -500,7 +479,8 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
                     children: [
                       Text(
                         patientName,
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 16),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -511,9 +491,11 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: AppColors.paleYellow.withOpacity(0.65),
+                    // ✅ CHANGED: withOpacity -> withValues(alpha: )
+                    color: AppColors.paleYellow.withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -524,19 +506,19 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
               ],
             ),
           ),
-
           const SizedBox(height: 12),
 
-          // After image card
           _card(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("After image", style: TextStyle(fontWeight: FontWeight.w900)),
+                const Text("After image",
+                    style: TextStyle(fontWeight: FontWeight.w900)),
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
-                  child: _afterImagePathOrUrl == null || _afterImagePathOrUrl!.isEmpty
+                  child: _afterImagePathOrUrl == null ||
+                      _afterImagePathOrUrl!.isEmpty
                       ? Container(
                     height: 190,
                     width: double.infinity,
@@ -581,15 +563,14 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
               ],
             ),
           ),
-
           const SizedBox(height: 12),
 
-          // Meal entry card (editable only for meal logging fields)
           _card(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Meal entry", style: TextStyle(fontWeight: FontWeight.w900)),
+                const Text("Meal entry",
+                    style: TextStyle(fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),
                 Text(
                   headerLine,
@@ -597,8 +578,8 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // Food item (filtered dropdown)
-                const Text("Food item", style: TextStyle(fontWeight: FontWeight.w800)),
+                const Text("Food item",
+                    style: TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 _isLoadingMenu
                     ? const Padding(
@@ -622,24 +603,26 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
                       value: item,
                       child: Text(
                         item.name,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   )
                       .toList(),
-                  onChanged: (val) => setState(() => _selectedMenuItem = val),
+                  onChanged: (val) =>
+                      setState(() => _selectedMenuItem = val),
                   decoration: _dec("Select Food"),
                   isExpanded: true,
                 ),
 
                 const SizedBox(height: 14),
 
-                // Estimated eaten (READ ONLY)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text("Estimated eaten", style: TextStyle(fontWeight: FontWeight.w800)),
+                    const Text("Estimated eaten",
+                        style: TextStyle(fontWeight: FontWeight.w800)),
                     Text("${_existingPercentEaten.clamp(0, 100)}%"),
                   ],
                 ),
@@ -654,8 +637,8 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
 
                 const SizedBox(height: 14),
 
-                // Notes (editable)
-                const Text("Notes (optional)", style: TextStyle(fontWeight: FontWeight.w800)),
+                const Text("Notes (optional)",
+                    style: TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _notesCtrl,
@@ -665,13 +648,13 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
 
                 const SizedBox(height: 6),
 
-                // Logged by (read-only info)
                 Row(
                   children: [
-                    const Text("Logged by", style: TextStyle(color: Color(0xFF6B7280))),
+                    const Text("Logged by",
+                        style: TextStyle(color: Color(0xFF6B7280))),
                     const Spacer(),
                     Text(
-                      _existingNurseId == null ? "—" : "Nurse ${_existingNurseId}",
+                      _existingNurseId == null ? "—" : "Nurse $_existingNurseId",
                       style: const TextStyle(color: Color(0xFF6B7280)),
                     ),
                   ],
@@ -680,7 +663,7 @@ class _EditMealEntryPageState extends State<EditMealEntryPage> {
             ),
           ),
 
-          const SizedBox(height: 90), // space for fixed button
+          const SizedBox(height: 90),
         ],
       ),
     );
