@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_colors.dart';
 import '../store/entry_store.dart';
 import '../models/meal_entry.dart';
+import '../services/image_upload_service.dart';
+import '../services/meal_entry_repository.dart';
 
 class AfterMealResultPage extends StatefulWidget {
   final String? imagePath;
@@ -45,6 +47,7 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
   String? _nurseName;
 
   bool _loading = true;
+  bool _saving = false; // NEW: separate saving state
   String? _error;
 
   @override
@@ -78,7 +81,7 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
         foodName = food?['food_name']?.toString();
       }
       foodName ??=
-      widget.selectedMeal.trim().isEmpty ? null : widget.selectedMeal.trim();
+          widget.selectedMeal.trim().isEmpty ? null : widget.selectedMeal.trim();
 
       String? nurseName;
       if (widget.nurseId != null) {
@@ -177,7 +180,7 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
         padding: const EdgeInsets.all(16),
         decoration: _cardDecoration(),
         child: Text(
-          "Couldn’t load patient info.\n$_error",
+          "Couldn't load patient info.\n$_error",
           style: const TextStyle(fontSize: 12),
         ),
       );
@@ -209,13 +212,13 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
               Expanded(
                 child: Text(
                   name,
-                  style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w900),
                 ),
               ),
               Container(
                 padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppColors.paleYellow.withOpacity(0.75),
                   borderRadius: BorderRadius.circular(999),
@@ -242,14 +245,41 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
 
   Widget _afterImageCard() {
     if (widget.imagePath != null && widget.imagePath!.isNotEmpty) {
+      final isUrl = widget.imagePath!.startsWith('http');
+
       return ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: Image.file(
-          File(widget.imagePath!),
-          height: 240,
-          width: double.infinity,
-          fit: BoxFit.cover,
-        ),
+        child: isUrl
+            ? Image.network(
+                widget.imagePath!,
+                height: 240,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return Container(
+                    height: 240,
+                    color: Colors.black12,
+                    child: const Center(child: CircularProgressIndicator()),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    height: 240,
+                    color: Colors.black12,
+                    child: const Center(
+                      child: Icon(Icons.broken_image,
+                          size: 60, color: Colors.grey),
+                    ),
+                  );
+                },
+              )
+            : Image.file(
+                File(widget.imagePath!),
+                height: 240,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
       );
     }
 
@@ -266,13 +296,15 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
   }
 
   Widget _foodEntryCard() {
-    final foodLine =
-    (_foodName == null || _foodName!.trim().isEmpty) ? "—" : _foodName!.trim();
-    final nurseLine =
-    (_nurseName == null || _nurseName!.trim().isEmpty) ? "—" : _nurseName!.trim();
+    final foodLine = (_foodName == null || _foodName!.trim().isEmpty)
+        ? "—"
+        : _foodName!.trim();
+    final nurseLine = (_nurseName == null || _nurseName!.trim().isEmpty)
+        ? "—"
+        : _nurseName!.trim();
 
-    // ✅ swapped order: date first, then meal type
-    final mealLine = "${_prettyDate(widget.day)} • ${_mealTypeLabel(widget.mealType)}";
+    final mealLine =
+        "${_prettyDate(widget.day)} • ${_mealTypeLabel(widget.mealType)}";
 
     final barValue = (widget.percentEaten.clamp(0, 100)) / 100.0;
 
@@ -283,7 +315,8 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(foodLine,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
           Text(
             mealLine,
@@ -318,23 +351,77 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
     );
   }
 
-  void _saveAndExit() {
-    final entry = MealEntry(
-      patientId: widget.patientId,
-      day: dateOnly(widget.day),
-      mealType: widget.mealType,
-      createdAt: DateTime.now(),
-      notes: widget.notes,
-      selectedMeal: widget.selectedMeal,
-      percentEaten: widget.percentEaten,
-      foodId: widget.foodId,
-      afterImageUrl: widget.imagePath,
-    );
+  // FIXED: Now async, uploads image first, then saves to Supabase
+  Future<void> _saveAndExit() async {
+    setState(() => _saving = true);
 
-    EntryStore.instance.upsert(entry);
+    try {
+      // Step 1: Upload image to Supabase Storage if it's a local file path
+      String? uploadedImageUrl;
+      if (widget.imagePath != null &&
+          widget.imagePath!.isNotEmpty &&
+          !widget.imagePath!.startsWith('http')) {
+        uploadedImageUrl = await ImageUploadService.uploadMealImageFromPath(
+          widget.imagePath!,
+        );
+        if (uploadedImageUrl == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                  content: Text("Image upload failed. Please try again.")),
+            );
+            setState(() => _saving = false);
+          }
+          return;
+        }
+      } else {
+        // Already a URL (editing an existing entry) or no image
+        uploadedImageUrl = widget.imagePath;
+      }
 
-    Navigator.pop(context, true);
-    Navigator.pop(context, true);
+      // Step 2: Build the entry with the Supabase image URL
+      final entry = MealEntry(
+        patientId: widget.patientId,
+        day: dateOnly(widget.day),
+        mealType: widget.mealType,
+        createdAt: DateTime.now(),
+        notes: widget.notes,
+        selectedMeal: widget.selectedMeal,
+        percentEaten: widget.percentEaten,
+        foodId: widget.foodId,
+        afterImageUrl: uploadedImageUrl, // ✅ Supabase URL, not local path
+      );
+
+      // Step 3: Save to Supabase via the repository
+      final saved = await MealEntryRepository.upsertMealEntry(entry);
+
+      if (saved == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text("Failed to save entry. Please try again.")),
+          );
+          setState(() => _saving = false);
+        }
+        return;
+      }
+
+      // Step 4: Also update local store so UI reflects changes immediately
+      EntryStore.instance.upsert(saved);
+
+      if (mounted) {
+        Navigator.pop(context, true);
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      print('Error saving entry: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Error: $e")),
+        );
+        setState(() => _saving = false);
+      }
+    }
   }
 
   @override
@@ -360,7 +447,7 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
           ),
         ),
 
-        // ✅ Fixed button at bottom
+        // Fixed button at bottom
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
@@ -375,17 +462,27 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                onPressed: _saveAndExit,
-                child: const Text(
-                  "Done",
-                  style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black),
-                ),
+                // FIXED: Disable button while saving to prevent double-taps
+                onPressed: _saving ? null : _saveAndExit,
+                child: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.black,
+                        ),
+                      )
+                    : const Text(
+                        "Done",
+                        style: TextStyle(
+                            fontWeight: FontWeight.w900, color: Colors.black),
+                      ),
               ),
             ),
           ),
         ),
 
-        // ✅ Page content scrolls under the fixed bottom button
         body: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           child: Column(

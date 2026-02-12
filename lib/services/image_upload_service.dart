@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
-import '../supabase/supabase_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../supabase/supabase_config.dart';
 
 class ImageUploadService {
   static final ImagePicker _picker = ImagePicker();
@@ -117,6 +117,34 @@ class ImageUploadService {
       return imageUrl;
     } catch (e) {
       print('Error uploading image from path: $e');
+      return null;
+    }
+  }
+
+  // Upload meal image from local file path
+  static Future<String?> uploadMealImageFromPath(String imagePath) async {
+    try {
+      final file = File(imagePath);
+      final bytes = await file.readAsBytes();
+      final fileExt = imagePath.split('.').last;
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+      final filePath = 'meal-images/$fileName';
+
+      await supabase.storage.from('meal-images').uploadBinary(
+            filePath,
+            bytes,
+            fileOptions: const FileOptions(
+              cacheControl: '3600',
+              upsert: false,
+            ),
+          );
+
+      final imageUrl =
+          supabase.storage.from('meal-images').getPublicUrl(filePath);
+
+      return imageUrl;
+    } catch (e) {
+      print('Error uploading meal image from path: $e');
       return null;
     }
   }
