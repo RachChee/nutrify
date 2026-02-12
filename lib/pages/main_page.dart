@@ -6,10 +6,10 @@ import '../models/patient.dart';
 import '../sheets/meal_action_sheet.dart';
 import '../theme/app_colors.dart';
 import '../widgets/patient_checklist_card.dart';
-import '../store/entry_store.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/patient_search_bar.dart';
-import '../services/patient_repository.dart'; // NEW IMPORT
+import '../services/patient_repository.dart';
+import '../pages/edit_meal_entry.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
@@ -21,14 +21,15 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   DateTime selectedDay = dateOnly(DateTime.now());
 
-  // Search state
+  // TODO: replace with real logged-in nurse id later (Supabase auth mapping)
+  final int _currentNurseId = 1;
+
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
 
-  // NEW: State for Supabase data
   List<Patient> _allPatients = [];
   bool _isLoading = true;
-  int _refreshKey = 0; // NEW: Force rebuild of patient cards
+  int _refreshKey = 0;
 
   @override
   void initState() {
@@ -36,12 +37,12 @@ class _MainPageState extends State<MainPage> {
     _loadPatients();
   }
 
-  // NEW: Load patients from Supabase
   Future<void> _loadPatients() async {
     setState(() => _isLoading = true);
-    
+
     final patients = await PatientRepository.fetchPatients();
-    
+
+    if (!mounted) return;
     setState(() {
       _allPatients = patients;
       _isLoading = false;
@@ -54,7 +55,6 @@ class _MainPageState extends State<MainPage> {
     super.dispose();
   }
 
-  // UPDATED: Filter from loaded patients
   List<Patient> _filteredPatients() {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return _allPatients;
@@ -65,12 +65,13 @@ class _MainPageState extends State<MainPage> {
     }).toList();
   }
 
-  // =========================
-  // Date Picker
-  // =========================
   void _openDayPicker() {
     showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
       builder: (_) => SizedBox(
         height: 320,
         child: Column(
@@ -100,9 +101,6 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  // =========================
-  // About / Help dialog
-  // =========================
   void _showInfo() {
     showDialog<void>(
       context: context,
@@ -110,9 +108,9 @@ class _MainPageState extends State<MainPage> {
         title: const Text('About / Help'),
         content: const Text(
           'MealTracker Prototype\n\n'
-          '• Track patient meals\n'
-          '• Change dates\n'
-          '• Connected to Supabase!', // UPDATED
+              '• Track patient meals\n'
+              '• Change dates\n'
+              '• Connected to Supabase!',
         ),
         actions: [
           TextButton(
@@ -124,35 +122,15 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  // =========================
-  // Meal Action Sheet
-  // =========================
-  Future<void> _openMealSheet(Patient p, MealType meal) async {
-    final changed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => MealActionSheet(
-        patient: p,
-        day: selectedDay,
-        mealType: meal,
-      ),
-    );
-
-    if (changed == true) {
-      // Increment key to force patient cards to rebuild
-      setState(() => _refreshKey++);
-    }
-  }
-
-  // =========================
-  // Clear all entries
-  // =========================
-  Future<void> _confirmClear() async {
+  Future<void> _confirmAndClearAllMealEntries() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Clear all entries?'),
-        content: const Text('This clears the prototype in-memory store.'),
+        title: const Text('Clear all meal entries?'),
+        content: const Text(
+          'This will permanently delete all meal entries.\n\n'
+              'This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -160,32 +138,81 @@ class _MainPageState extends State<MainPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Clear'),
+            child: const Text(
+              'Delete',
+              style: TextStyle(
+                color: Colors.red,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
     );
 
-    if (ok == true) {
-      setState(() => EntryStore.instance.clear());
+    if (ok != true) return;
+
+    try {
+      await PatientRepository.clearAllMealEntries();
+
+      if (!mounted) return;
+
+      setState(() => _refreshKey++);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('All meal entries cleared.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to clear entries: $e')),
+      );
     }
   }
 
-  // =========================
-  // UI
-  // =========================
+  Future<void> _openMealSheet(Patient p, MealType meal) async {
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+
+      // ✅ This removes the default white sheet material background
+      backgroundColor: Colors.transparent,
+
+      // ✅ Dim background (grey overlay)
+      barrierColor: Colors.black.withOpacity(0.35),
+
+      builder: (_) => MealActionSheet(
+        patient: p,
+        day: selectedDay,
+        mealType: meal,
+        currentNurseId: _currentNurseId,
+        onEditEntry: (mealEntryId) async {
+          final saved = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => EditMealEntryPage(
+                mealEntryId: mealEntryId,
+                currentNurseId: _currentNurseId,
+              ),
+            ),
+          );
+          return saved == true;
+        },
+      ),
+    );
+
+    if (changed == true && mounted) {
+      setState(() => _refreshKey++);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final patients = _filteredPatients();
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-
-      // LEFT-sliding hamburger drawer
-      drawer: AppDrawer(
-        onShowInfo: _showInfo,
-      ),
-
+      drawer: AppDrawer(onShowInfo: _showInfo),
       appBar: AppBar(
         backgroundColor: AppColors.paleYellow,
         foregroundColor: Colors.black,
@@ -194,8 +221,6 @@ class _MainPageState extends State<MainPage> {
           "MealTracker",
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
-
-        // Hamburger icon
         leading: Builder(
           builder: (context) => IconButton(
             icon: const Icon(Icons.menu),
@@ -203,85 +228,72 @@ class _MainPageState extends State<MainPage> {
             onPressed: () => Scaffold.of(context).openDrawer(),
           ),
         ),
-
         actions: [
-          // NEW: Refresh button
+          // ✅ Re-added delete button beside refresh
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _confirmAndClearAllMealEntries,
+            tooltip: 'Clear all meal entries',
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadPatients,
             tooltip: 'Refresh patients',
           ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            onPressed: _confirmClear,
-          ),
           const SizedBox(width: 6),
         ],
       ),
-
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator()) // NEW: Loading state
+          ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _SummaryHeader(
-                  day: selectedDay,
-                  onTapDate: _openDayPicker,
-                ),
-                const SizedBox(height: 14),
-
-                // ✅ Search bar widget (separate file)
-                PatientSearchBar(
-                  controller: _searchCtrl,
-                  hintText: "Search patient (name / room)",
-                  onChanged: (v) => setState(() => _query = v),
-                  onClear: () => setState(() {
-                    _searchCtrl.clear();
-                    _query = '';
-                  }),
-                ),
-
-                const SizedBox(height: 14),
-
-                Text(
-                  "Patients (${patients.length})",
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF374151),
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                if (patients.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 24),
-                    child: Center(
-                      child: Text(
-                        "No patients found.",
-                        style: TextStyle(color: Color(0xFF6B7280)),
-                      ),
-                    ),
-                  )
-                else
-                  ...patients.map(
-                    (p) => PatientChecklistCard(
-                      key: ValueKey('${p.id}-$_refreshKey'), // Force rebuild
-                      patient: p,
-                      day: selectedDay,
-                      onTapMeal: (meal) => _openMealSheet(p, meal),
-                    ),
-                  ),
-
-                const SizedBox(height: 24),
-              ],
+        padding: const EdgeInsets.all(16),
+        children: [
+          _SummaryHeader(day: selectedDay, onTapDate: _openDayPicker),
+          const SizedBox(height: 14),
+          PatientSearchBar(
+            controller: _searchCtrl,
+            hintText: "Search patient (name / room)",
+            onChanged: (v) => setState(() => _query = v),
+            onClear: () => setState(() {
+              _searchCtrl.clear();
+              _query = '';
+            }),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            "Patients (${patients.length})",
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF374151),
             ),
+          ),
+          const SizedBox(height: 10),
+          if (patients.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 24),
+              child: Center(
+                child: Text(
+                  "No patients found.",
+                  style: TextStyle(color: Color(0xFF6B7280)),
+                ),
+              ),
+            )
+          else
+            ...patients.map(
+                  (p) => PatientChecklistCard(
+                key: ValueKey('${p.id}-$_refreshKey'),
+                patient: p,
+                day: selectedDay,
+                onTapMeal: (meal) => _openMealSheet(p, meal),
+              ),
+            ),
+          const SizedBox(height: 24),
+        ],
+      ),
     );
   }
 }
 
-// =========================
-// Summary Header Widget
-// =========================
 class _SummaryHeader extends StatelessWidget {
   final DateTime day;
   final VoidCallback onTapDate;

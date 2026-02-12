@@ -1,10 +1,13 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../theme/app_colors.dart';
 import '../store/entry_store.dart';
 import '../models/meal_entry.dart';
 
-class AfterMealResultPage extends StatelessWidget {
+class AfterMealResultPage extends StatefulWidget {
   final String? imagePath;
   final int percentEaten;
 
@@ -14,7 +17,10 @@ class AfterMealResultPage extends StatelessWidget {
 
   final String notes;
   final String selectedMeal;
-  final int? foodId; // NEW: food_id from database
+  final int? foodId;
+
+  // optional: pass nurse id if available
+  final int? nurseId;
 
   const AfterMealResultPage({
     super.key,
@@ -25,15 +31,315 @@ class AfterMealResultPage extends StatelessWidget {
     required this.mealType,
     required this.notes,
     required this.selectedMeal,
-    this.foodId, // NEW
+    this.foodId,
+    this.nurseId,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final barValue = (percentEaten.clamp(0, 100)) / 100.0;
+  State<AfterMealResultPage> createState() => _AfterMealResultPageState();
+}
 
+class _AfterMealResultPageState extends State<AfterMealResultPage> {
+  Map<String, dynamic>? _patient;
+  String? _foodName;
+  String? _nurseName;
+
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAll();
+  }
+
+  Future<void> _loadAll() async {
+    try {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+
+      final pid = int.tryParse(widget.patientId);
+
+      final patient = await Supabase.instance.client
+          .from('patients')
+          .select('patient_id, name, block, floor, room, bed')
+          .eq('patient_id', pid ?? widget.patientId)
+          .maybeSingle();
+
+      String? foodName;
+      if (widget.foodId != null) {
+        final food = await Supabase.instance.client
+            .from('food_menu')
+            .select('food_name')
+            .eq('food_id', widget.foodId!)
+            .maybeSingle();
+        foodName = food?['food_name']?.toString();
+      }
+      foodName ??=
+      widget.selectedMeal.trim().isEmpty ? null : widget.selectedMeal.trim();
+
+      String? nurseName;
+      if (widget.nurseId != null) {
+        final nurse = await Supabase.instance.client
+            .from('nurses')
+            .select('name')
+            .eq('nurse_id', widget.nurseId!)
+            .maybeSingle();
+        nurseName = nurse?['name']?.toString();
+      }
+
+      setState(() {
+        _patient = patient;
+        _foodName = foodName;
+        _nurseName = nurseName;
+        _loading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  String _mealTypeLabel(MealType t) {
+    switch (t) {
+      case MealType.breakfast:
+        return "Breakfast";
+      case MealType.lunch:
+        return "Lunch";
+      case MealType.dinner:
+        return "Dinner";
+    }
+  }
+
+  String _prettyDate(DateTime d) => DateFormat("d MMM yyyy").format(d);
+
+  Widget _kv(String k, String v) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              k,
+              style: TextStyle(
+                color: Colors.black.withOpacity(0.55),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(v, style: const TextStyle(fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: Colors.black.withOpacity(0.06)),
+      boxShadow: [
+        BoxShadow(
+          blurRadius: 14,
+          offset: const Offset(0, 8),
+          color: Colors.black.withOpacity(0.05),
+        )
+      ],
+    );
+  }
+
+  Widget _patientCard() {
+    if (_loading) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: _cardDecoration(),
+        child: const Row(
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 10),
+            Text("Loading..."),
+          ],
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: _cardDecoration(),
+        child: Text(
+          "Couldn’t load patient info.\n$_error",
+          style: const TextStyle(fontSize: 12),
+        ),
+      );
+    }
+
+    final name = (_patient?['name'] ?? 'Unknown').toString();
+    final id = (_patient?['patient_id'] ?? widget.patientId).toString();
+
+    final block = _patient?['block']?.toString();
+    final floor = _patient?['floor']?.toString();
+    final room = _patient?['room']?.toString();
+    final bed = _patient?['bed']?.toString();
+
+    final locationBits = <String>[
+      if (block != null && block.isNotEmpty) "Block $block",
+      if (floor != null && floor.isNotEmpty) "L${floor.padLeft(2, '0')}",
+      if (room != null && room.isNotEmpty) "Room ${room.padLeft(2, '0')}",
+      if (bed != null && bed.isNotEmpty) "Bed ${bed.padLeft(2, '0')}",
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+              ),
+              Container(
+                padding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.paleYellow.withOpacity(0.75),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  "ID $id",
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            locationBits.isEmpty ? "—" : locationBits.join(" • "),
+            style: TextStyle(
+              color: Colors.black.withOpacity(0.65),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _afterImageCard() {
+    if (widget.imagePath != null && widget.imagePath!.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Image.file(
+          File(widget.imagePath!),
+          height: 240,
+          width: double.infinity,
+          fit: BoxFit.cover,
+        ),
+      );
+    }
+
+    return Container(
+      height: 240,
+      width: double.infinity,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: Colors.black12,
+      ),
+      child: const Text("No image uploaded"),
+    );
+  }
+
+  Widget _foodEntryCard() {
+    final foodLine =
+    (_foodName == null || _foodName!.trim().isEmpty) ? "—" : _foodName!.trim();
+    final nurseLine =
+    (_nurseName == null || _nurseName!.trim().isEmpty) ? "—" : _nurseName!.trim();
+
+    // ✅ swapped order: date first, then meal type
+    final mealLine = "${_prettyDate(widget.day)} • ${_mealTypeLabel(widget.mealType)}";
+
+    final barValue = (widget.percentEaten.clamp(0, 100)) / 100.0;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(foodLine,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          Text(
+            mealLine,
+            style: TextStyle(
+              color: Colors.black.withOpacity(0.6),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _kv("Logged by", nurseLine),
+          _kv("Estimated eaten", "${widget.percentEaten}%"),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(value: barValue, minHeight: 8),
+          ),
+          if (widget.notes.trim().isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              "Notes",
+              style: TextStyle(
+                color: Colors.black.withOpacity(0.55),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(widget.notes.trim(),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _saveAndExit() {
+    final entry = MealEntry(
+      patientId: widget.patientId,
+      day: dateOnly(widget.day),
+      mealType: widget.mealType,
+      createdAt: DateTime.now(),
+      notes: widget.notes,
+      selectedMeal: widget.selectedMeal,
+      percentEaten: widget.percentEaten,
+      foodId: widget.foodId,
+      afterImageUrl: widget.imagePath,
+    );
+
+    EntryStore.instance.upsert(entry);
+
+    Navigator.pop(context, true);
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return WillPopScope(
-      // ✅ Android back gesture/button -> CANCEL (go back to Create page, no save)
       onWillPop: () async {
         Navigator.pop(context, false);
         return false;
@@ -48,114 +354,47 @@ class AfterMealResultPage extends StatelessWidget {
             "Meal Summary",
             style: TextStyle(fontWeight: FontWeight.w800),
           ),
-
-          // ✅ top-left back -> CANCEL (go back to Create page, no save)
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.pop(context, false),
           ),
         ),
-        body: Padding(
-          padding: const EdgeInsets.all(16),
+
+        // ✅ Fixed button at bottom
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            child: SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.lightMint,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: _saveAndExit,
+                child: const Text(
+                  "Done",
+                  style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black),
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // ✅ Page content scrolls under the fixed bottom button
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           child: Column(
             children: [
-              if (imagePath != null && imagePath!.isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.file(
-                    File(imagePath!),
-                    height: 220,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
-                )
-              else
-                Container(
-                  height: 220,
-                  width: double.infinity,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: Colors.black12,
-                  ),
-                  child: const Text("No image uploaded"),
-                ),
-
-              const SizedBox(height: 18),
-
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  "Estimated food eaten",
-                  style: TextStyle(fontWeight: FontWeight.w900),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              LinearProgressIndicator(value: barValue),
-              const SizedBox(height: 8),
-
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  "$percentEaten% eaten",
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: const [
-                  Text("0%"),
-                  Text("33%"),
-                  Text("66%"),
-                  Text("100%"),
-                ],
-              ),
-
-              const Spacer(),
-
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.lightMint,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: () {
-                    // ✅ SAVE ONLY HERE (Done) - NOW WITH FOOD_ID!
-                    final entry = MealEntry(
-                      patientId: patientId,
-                      day: dateOnly(day),
-                      mealType: mealType,
-                      createdAt: DateTime.now(),
-                      notes: notes,
-                      selectedMeal: selectedMeal,
-                      percentEaten: percentEaten,
-                      foodId: foodId, // NEW: Save food_id to database
-                      afterImageUrl: imagePath, // Will be URL after image upload is implemented
-                    );
-
-                    EntryStore.instance.upsert(entry);
-
-                    // ✅ Done should go back to MAIN page:
-                    // Pop this result page (returns true to Create page)
-                    Navigator.pop(context, true);
-
-                    // Pop Create page too (returns true to Main page)
-                    Navigator.pop(context, true);
-                  },
-                  child: const Text(
-                    "Done",
-                    style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black),
-                  ),
-                ),
-              ),
+              _patientCard(),
+              const SizedBox(height: 12),
+              _afterImageCard(),
+              const SizedBox(height: 12),
+              _foodEntryCard(),
             ],
           ),
         ),
