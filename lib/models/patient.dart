@@ -17,7 +17,7 @@ class Patient {
   });
 
   // 🔵 Display string derived from real data
-  String get roomDisplay => 'Blk $block$floor-$roomNo-$bed';
+  String get roomDisplay => '$block$floor-$roomNo-$bed';
 
   factory Patient.fromSupabase(Map<String, dynamic> json) {
     return Patient(

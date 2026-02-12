@@ -78,7 +78,7 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
-  // ✅ CHANGED: helper to extract room number (middle part) from p.roomDisplay string if needed
+  // helper to extract room number (middle part) from p.roomDisplay string IF needed
   // Example: "Room Blk A03-02-05" or "A03-02-05" -> "02"
   String _roomNoFromPatient(Patient p) {
     final raw = p.roomDisplay.trim();
@@ -311,7 +311,7 @@ class _MainPageState extends State<MainPage> {
           _SummaryHeader(day: selectedDay, onTapDate: _openDayPicker),
           const SizedBox(height: 14),
 
-          // ✅ CHANGED: search bar wrapped in a Row, with filter button beside it
+          //Search bar wrapped in a Row, with filter button beside it
           Row(
             children: [
               Expanded(
@@ -325,9 +325,8 @@ class _MainPageState extends State<MainPage> {
                   }),
                 ),
               ),
-              const SizedBox(width: 10),
 
-              // ✅ CHANGED: filter button added here
+              //Filter button!!
               IconButton(
                 onPressed: _openFilterSheet,
                 tooltip: 'Filters',
@@ -336,7 +335,7 @@ class _MainPageState extends State<MainPage> {
                   children: [
                     const Icon(Icons.filter_list),
 
-                    // ✅ CHANGED: shows red dot when filter is active (block selected)
+                    //Shows red dot when filter is active (block selected)
                     if (_filter.isActive)
                       Positioned(
                         right: -2,
@@ -355,6 +354,7 @@ class _MainPageState extends State<MainPage> {
               ),
             ],
           ),
+
 
           const SizedBox(height: 14),
           Text(

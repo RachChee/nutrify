@@ -125,7 +125,7 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
 
                     // ✅ CHANGED: patient.room -> patient.roomDisplay (new model)
                     Text(
-                      "Room ${widget.patient.roomDisplay}",
+                      "${widget.patient.roomDisplay}",
                       style: const TextStyle(color: Color(0xFF6B7280)),
                     ),
                   ],
