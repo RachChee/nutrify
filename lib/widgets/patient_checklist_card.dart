@@ -44,7 +44,7 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
     setState(() => _isLoading = true);
 
     final progresses = <MealType, MealProgress>{};
-    
+
     for (final mealType in MealType.values) {
       final progress = await mealProgressFor(
         patientId: widget.patient.id,
@@ -122,8 +122,10 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
                       ),
                     ),
                     const SizedBox(height: 2),
+
+                    // ✅ CHANGED: patient.room -> patient.roomDisplay (new model)
                     Text(
-                      "Room ${widget.patient.room}",
+                      "Room ${widget.patient.roomDisplay}",
                       style: const TextStyle(color: Color(0xFF6B7280)),
                     ),
                   ],
@@ -134,33 +136,33 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
           const SizedBox(height: 12),
           _isLoading
               ? const SizedBox(
-                  height: 40,
-                  child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                )
+            height: 40,
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          )
               : Row(
-                  children: MealType.values.map((m) {
-                    final progress = _progresses[m] ?? MealProgress.none;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: MealBadge(
-                        letter: m.short,
-                        progress: progress,
-                        onTap: () async {
-                          widget.onTapMeal(m);
-                          // Reload progress after user returns from meal entry
-                          await Future.delayed(const Duration(milliseconds: 500));
-                          _loadProgresses();
-                        },
-                      ),
-                    );
-                  }).toList(),
+            children: MealType.values.map((m) {
+              final progress = _progresses[m] ?? MealProgress.none;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: MealBadge(
+                  letter: m.short,
+                  progress: progress,
+                  onTap: () async {
+                    widget.onTapMeal(m);
+                    // Reload progress after user returns from meal entry
+                    await Future.delayed(const Duration(milliseconds: 500));
+                    _loadProgresses();
+                  },
                 ),
+              );
+            }).toList(),
+          ),
         ],
       ),
     );
