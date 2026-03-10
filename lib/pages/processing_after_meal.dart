@@ -111,12 +111,18 @@ class _ProcessingAfterMealPageState extends State<ProcessingAfterMealPage> {
           children: [
             const Text(
               "Processing meal entry...",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
             ),
             const SizedBox(height: 16),
-            LinearProgressIndicator(value: _progress),
-            const SizedBox(height: 8),
-            Text("$pct%"),
+            // LinearProgressIndicator(value: _progress),
+            // const SizedBox(height: 8),
+            // Progress bar - add color
+            LinearProgressIndicator(
+              value: _progress,
+              color: Color(0xFF2DD4BF),         // teal fill
+              backgroundColor: Color(0xFF1E293B), // dark track
+            ),
+            Text("$pct%", style: const TextStyle(color: Colors.white)),
           ],
         ),
       ),

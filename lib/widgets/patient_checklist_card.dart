@@ -21,7 +21,6 @@ class PatientChecklistCard extends StatefulWidget {
 }
 
 class _PatientChecklistCardState extends State<PatientChecklistCard> {
-  // Store meal progress for each meal type
   Map<MealType, MealProgress> _progresses = {};
   bool _isLoading = true;
 
@@ -34,8 +33,8 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
   @override
   void didUpdateWidget(PatientChecklistCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Reload if patient or day changed
-    if (oldWidget.patient.id != widget.patient.id || oldWidget.day != widget.day) {
+    if (oldWidget.patient.id != widget.patient.id ||
+        oldWidget.day != widget.day) {
       _loadProgresses();
     }
   }
@@ -73,17 +72,15 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
 
   @override
   Widget build(BuildContext context) {
-    final needsWork = _progresses.values.any((p) => p != MealProgress.complete);
-
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: needsWork ? const Color(0xFFF9FAFB) : Colors.white,
+        color: const Color(0xFF475569),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
-            color: Colors.black12,
+            color: Colors.black26,
             blurRadius: 10,
             offset: Offset(0, 6),
           )
@@ -97,7 +94,7 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
                 width: 48,
                 height: 48,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFDBEAFE),
+                  color: Color(0xFF1E293B),
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
@@ -105,7 +102,7 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
                   _initials,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF374151),
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -118,15 +115,13 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
                       widget.patient.name,
                       style: const TextStyle(
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF111827),
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 2),
-
-                    // ✅ CHANGED: patient.room -> patient.roomDisplay (new model)
                     Text(
-                      "${widget.patient.roomDisplay}",
-                      style: const TextStyle(color: Color(0xFF6B7280)),
+                      widget.patient.roomDisplay,
+                      style: const TextStyle(color: Color(0xFF94A3B8)),
                     ),
                   ],
                 ),
@@ -136,33 +131,33 @@ class _PatientChecklistCardState extends State<PatientChecklistCard> {
           const SizedBox(height: 12),
           _isLoading
               ? const SizedBox(
-            height: 40,
-            child: Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          )
+                  height: 40,
+                  child: Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
               : Row(
-            children: MealType.values.map((m) {
-              final progress = _progresses[m] ?? MealProgress.none;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: MealBadge(
-                  letter: m.short,
-                  progress: progress,
-                  onTap: () async {
-                    widget.onTapMeal(m);
-                    // Reload progress after user returns from meal entry
-                    await Future.delayed(const Duration(milliseconds: 500));
-                    _loadProgresses();
-                  },
+                  children: MealType.values.map((m) {
+                    final progress = _progresses[m] ?? MealProgress.none;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: MealBadge(
+                        letter: m.short,
+                        progress: progress,
+                        onTap: () async {
+                          widget.onTapMeal(m);
+                          await Future.delayed(
+                              const Duration(milliseconds: 500));
+                          _loadProgresses();
+                        },
+                      ),
+                    );
+                  }).toList(),
                 ),
-              );
-            }).toList(),
-          ),
         ],
       ),
     );

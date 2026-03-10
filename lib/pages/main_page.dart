@@ -33,7 +33,6 @@ class _MainPageState extends State<MainPage> {
   bool _isLoading = true;
   int _refreshKey = 0;
 
-  // ✅ CHANGED: filter state is stored here
   PatientFilter _filter = const PatientFilter();
 
   @override
@@ -60,7 +59,6 @@ class _MainPageState extends State<MainPage> {
     super.dispose();
   }
 
-  // ✅ CHANGED: added method to open the filter sheet
   Future<void> _openFilterSheet() async {
     final result = await showModalBottomSheet<PatientFilter>(
       context: context,
@@ -78,18 +76,12 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
-  // helper to extract room number (middle part) from p.roomDisplay string IF needed
-  // Example: "Room Blk A03-02-05" or "A03-02-05" -> "02"
   String _roomNoFromPatient(Patient p) {
     final raw = p.roomDisplay.trim();
     final match = RegExp(r'([A-Z])(\d{2})-(\d{2})-(\d{2})').firstMatch(raw);
     return match?.group(3) ?? '';
   }
 
-  // ✅ CHANGED: replaced old search-only filter with search + cascading filter
-  // Cascading behavior:
-  // - Block is the only "required" key for filtering
-  // - Level and Room are optional and only applied if user selected them
   List<Patient> _filteredPatients() {
     final q = _query.trim().toLowerCase();
 
@@ -97,32 +89,23 @@ class _MainPageState extends State<MainPage> {
       final name = p.name.toLowerCase();
       final roomStr = p.roomDisplay.toLowerCase();
 
-      // ✅ CHANGED: search always works
       final matchesSearch =
           q.isEmpty || name.contains(q) || roomStr.contains(q);
 
-      // ✅ CHANGED: if user did not select any block, do NOT apply filter (search only)
       if (_filter.blocks.isEmpty) {
         return matchesSearch;
       }
 
-      // ✅ CHANGED: use actual DB columns from Patient model (no parsing display string)
-      final block = p.block.trim(); // from DB "block"
-      final level = p.floor.trim(); // from DB "floor"
-
-      // ✅ CHANGED: room number extraction (only used if room filter selected)
+      final block = p.block.trim();
+      final level = p.floor.trim();
       final roomNo = _roomNoFromPatient(p);
 
-      // ✅ CHANGED: filter by block (mandatory once filtering is active)
       if (!_filter.blocks.contains(block)) return false;
 
-      // ✅ CHANGED: filter by level only if user selected levels
       if (_filter.levels.isNotEmpty && !_filter.levels.contains(level)) {
         return false;
       }
 
-      // ✅ CHANGED: filter by room only if user selected rooms
-      // (Sheet enforces room selection only after block+level chosen)
       if (_filter.rooms.isNotEmpty && !_filter.rooms.contains(roomNo)) {
         return false;
       }
@@ -134,7 +117,7 @@ class _MainPageState extends State<MainPage> {
   void _openDayPicker() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFF1E293B),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -148,7 +131,10 @@ class _MainPageState extends State<MainPage> {
                 onPressed: () => Navigator.pop(context),
                 child: const Text(
                   'Done',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF2DD4BF),
+                  ),
                 ),
               ),
             ),
@@ -171,37 +157,52 @@ class _MainPageState extends State<MainPage> {
     showDialog<void>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('About / Help'),
+        backgroundColor: const Color(0xFF1E293B),
+        title: const Text(
+          'About / Help',
+          style: TextStyle(color: Colors.white),
+        ),
         content: const Text(
           'MealTracker Prototype\n\n'
-              '• Track patient meals\n'
-              '• Change dates\n'
-              '• Connected to Supabase!',
+          '• Track patient meals\n'
+          '• Change dates\n'
+          '• Connected to Supabase!',
+          style: TextStyle(color: Color(0xFF94A3B8)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
+            child: const Text(
+              'OK',
+              style: TextStyle(color: Color(0xFF2DD4BF)),
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ✅ (already added earlier) Clear all meal entries (delete button)
   Future<void> _confirmAndClearAllMealEntries() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Clear all meal entries?'),
+        backgroundColor: const Color(0xFF1E293B),
+        title: const Text(
+          'Clear all meal entries?',
+          style: TextStyle(color: Colors.white),
+        ),
         content: const Text(
           'This will permanently delete all meal entries.\n\n'
-              'This action cannot be undone.',
+          'This action cannot be undone.',
+          style: TextStyle(color: Color(0xFF94A3B8)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: Color(0xFF94A3B8)),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
@@ -306,87 +307,79 @@ class _MainPageState extends State<MainPage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _SummaryHeader(day: selectedDay, onTapDate: _openDayPicker),
-          const SizedBox(height: 14),
-
-          //Search bar wrapped in a Row, with filter button beside it
-          Row(
-            children: [
-              Expanded(
-                child: PatientSearchBar(
-                  controller: _searchCtrl,
-                  hintText: "Search patient (name / room)",
-                  onChanged: (v) => setState(() => _query = v),
-                  onClear: () => setState(() {
-                    _searchCtrl.clear();
-                    _query = '';
-                  }),
-                ),
-              ),
-
-              //Filter button!!
-              IconButton(
-                onPressed: _openFilterSheet,
-                tooltip: 'Filters',
-                icon: Stack(
-                  clipBehavior: Clip.none,
+              padding: const EdgeInsets.all(16),
+              children: [
+                _SummaryHeader(day: selectedDay, onTapDate: _openDayPicker),
+                const SizedBox(height: 14),
+                Row(
                   children: [
-                    const Icon(Icons.filter_list),
-
-                    //Shows red dot when filter is active (block selected)
-                    if (_filter.isActive)
-                      Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+                    Expanded(
+                      child: PatientSearchBar(
+                        controller: _searchCtrl,
+                        hintText: "Search patient (name / room)",
+                        onChanged: (v) => setState(() => _query = v),
+                        onClear: () => setState(() {
+                          _searchCtrl.clear();
+                          _query = '';
+                        }),
                       ),
+                    ),
+                    IconButton(
+                      onPressed: _openFilterSheet,
+                      tooltip: 'Filters',
+                      icon: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(Icons.filter_list, color: Colors.white),
+                          if (_filter.isActive)
+                            Positioned(
+                              right: -2,
+                              top: -2,
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ],
-          ),
-
-
-          const SizedBox(height: 14),
-          Text(
-            "Patients (${patients.length})",
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF374151),
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (patients.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: Center(
-                child: Text(
-                  "No patients found.",
-                  style: TextStyle(color: Color(0xFF6B7280)),
+                const SizedBox(height: 14),
+                Text(
+                  "Patients (${patients.length})",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
                 ),
-              ),
-            )
-          else
-            ...patients.map(
-                  (p) => PatientChecklistCard(
-                key: ValueKey('${p.id}-$_refreshKey'),
-                patient: p,
-                day: selectedDay,
-                onTapMeal: (meal) => _openMealSheet(p, meal),
-              ),
+                const SizedBox(height: 10),
+                if (patients.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 24),
+                    child: Center(
+                      child: Text(
+                        "No patients found.",
+                        style: TextStyle(color: Color(0xFF64748B)),
+                      ),
+                    ),
+                  )
+                else
+                  ...patients.map(
+                    (p) => PatientChecklistCard(
+                      key: ValueKey('${p.id}-$_refreshKey'),
+                      patient: p,
+                      day: selectedDay,
+                      onTapMeal: (meal) => _openMealSheet(p, meal),
+                    ),
+                  ),
+                const SizedBox(height: 24),
+              ],
             ),
-          const SizedBox(height: 24),
-        ],
-      ),
     );
   }
 }
@@ -413,11 +406,11 @@ class _SummaryHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF475569),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
-            color: Colors.black12,
+            color: Colors.black26,
             blurRadius: 12,
             offset: Offset(0, 6),
           )
@@ -438,13 +431,13 @@ class _SummaryHeader extends StatelessWidget {
                       "Today",
                       style: TextStyle(
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF111827),
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _fmt(day),
-                      style: const TextStyle(color: Color(0xFF6B7280)),
+                      style: const TextStyle(color: Color(0xFFCBD5E1)),
                     ),
                   ],
                 ),
@@ -454,7 +447,7 @@ class _SummaryHeader extends StatelessWidget {
           IconButton(
             icon: const Icon(
               Icons.calendar_today_outlined,
-              color: Color(0xFF6B7280),
+              color: Color(0xFFCBD5E1),
             ),
             onPressed: onTapDate,
             tooltip: "Change date",

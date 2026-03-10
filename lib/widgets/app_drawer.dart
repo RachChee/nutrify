@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../pages/main_page.dart';
 import '../pages/view_menu.dart';
-import '../pages/test_supabase_page.dart'; // Add this import
+import '../pages/test_supabase_page.dart';
 
 class AppDrawer extends StatelessWidget {
   final VoidCallback onShowInfo;
@@ -11,9 +11,8 @@ class AppDrawer extends StatelessWidget {
     required this.onShowInfo,
   });
 
-  //Snackbar (temp solution for now, where not all pages are done yet.)
   void _comingSoon(BuildContext context, String label) {
-    Navigator.pop(context); // close drawer
+    Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$label (coming soon)')),
     );
@@ -22,6 +21,7 @@ class AppDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
+      backgroundColor: const Color(0xFF1E293B),
       child: SafeArea(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -30,38 +30,36 @@ class AppDrawer extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(16, 16, 16, 10),
               child: Text(
                 "Menu",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
               ),
             ),
-            const Divider(height: 1),
+            const Divider(height: 1, color: Color(0xFF334155)),
 
-            // Home Page (Rachel's)
             ListTile(
-              leading: const Icon(Icons.home_outlined),
-              title: const Text("Home"),
+              leading: const Icon(Icons.home_outlined, color: Color(0xFFCBD5E1)),
+              title: const Text("Home", style: TextStyle(color: Colors.white)),
               onTap: () {
-                Navigator.pop(context); // close drawer first
-
+                Navigator.pop(context);
                 Navigator.pushReplacement(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const MainPage(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const MainPage()),
                 );
               },
             ),
 
-            // View patients
             ListTile(
-              leading: const Icon(Icons.people_outline),
-              title: const Text("View patients"),
+              leading: const Icon(Icons.people_outline, color: Color(0xFFCBD5E1)),
+              title: const Text("View patients", style: TextStyle(color: Colors.white)),
               onTap: () => _comingSoon(context, "View patients"),
             ),
 
-            // View food menu
             ListTile(
-              leading: const Icon(Icons.restaurant_menu),
-              title: const Text("View food menu"),
+              leading: const Icon(Icons.restaurant_menu, color: Color(0xFFCBD5E1)),
+              title: const Text("View food menu", style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.push(
@@ -71,19 +69,17 @@ class AppDrawer extends StatelessWidget {
               },
             ),
 
-            // Settings
             ListTile(
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text("Settings"),
+              leading: const Icon(Icons.settings_outlined, color: Color(0xFFCBD5E1)),
+              title: const Text("Settings", style: TextStyle(color: Colors.white)),
               onTap: () => _comingSoon(context, "Settings"),
             ),
 
-            const Divider(height: 16),
+            const Divider(height: 16, color: Color(0xFF334155)),
 
-            // Test Supabase Connection - NEW!
             ListTile(
-              leading: const Icon(Icons.science_outlined),
-              title: const Text("Test Supabase"),
+              leading: const Icon(Icons.science_outlined, color: Color(0xFFCBD5E1)),
+              title: const Text("Test Supabase", style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.push(
@@ -93,12 +89,11 @@ class AppDrawer extends StatelessWidget {
               },
             ),
 
-            const Divider(height: 16),
+            const Divider(height: 16, color: Color(0xFF334155)),
 
-            // About / Help (your existing one)
             ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: const Text("About / Help"),
+              leading: const Icon(Icons.info_outline, color: Color(0xFFCBD5E1)),
+              title: const Text("About / Help", style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
                 onShowInfo();

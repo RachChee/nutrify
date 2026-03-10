@@ -18,6 +18,13 @@ class FilterSheetActions extends StatelessWidget {
         children: [
           Expanded(
             child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               onPressed: onClear,
               child: const Text('Clear'),
             ),
@@ -25,8 +32,18 @@ class FilterSheetActions extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2DD4BF),
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               onPressed: onApply,
-              child: const Text('Apply'),
+              child: const Text(
+                'Apply',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],

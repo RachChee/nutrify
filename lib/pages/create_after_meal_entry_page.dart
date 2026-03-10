@@ -23,15 +23,15 @@ class CreateAfterMealEntryPage extends StatefulWidget {
   });
 
   @override
-  State<CreateAfterMealEntryPage> createState() => _CreateAfterMealEntryPageState();
+  State<CreateAfterMealEntryPage> createState() =>
+      _CreateAfterMealEntryPageState();
 }
 
 class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
   final TextEditingController notesCtrl = TextEditingController();
-  MenuItem? selectedMenuItem; // Changed from String to MenuItem
+  MenuItem? selectedMenuItem;
   String? imagePath;
-  
-  // NEW: Loading state for menu items
+
   bool _isLoadingMenu = true;
   List<MenuItem> _availableMenuItems = [];
 
@@ -42,16 +42,14 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
     _loadExistingEntry();
   }
 
-  // NEW: Load menu items filtered by meal type
   Future<void> _loadMenuItems() async {
     setState(() => _isLoadingMenu = true);
-    
+
     try {
-      // Get menu items for this specific meal type (breakfast/lunch/dinner)
       final items = await MenuStore.instance.getItemsForMealType(
         widget.mealType.dbValue,
       );
-      
+
       setState(() {
         _availableMenuItems = items;
         _isLoadingMenu = false;
@@ -62,7 +60,6 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
     }
   }
 
-  // Load existing entry if available (for editing view)
   Future<void> _loadExistingEntry() async {
     final existingEntry = await EntryStore.instance.getAsync(
       widget.patient.id,
@@ -73,15 +70,14 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
     if (existingEntry != null && mounted) {
       setState(() {
         notesCtrl.text = existingEntry.notes ?? '';
-        
-        // Try to find the menu item by food_id
+
         if (existingEntry.foodId != null) {
           selectedMenuItem = _availableMenuItems.firstWhere(
             (item) => item.id == existingEntry.foodId,
             orElse: () => _availableMenuItems.first,
           );
         }
-        
+
         imagePath = existingEntry.afterImageUrl;
       });
     }
@@ -94,7 +90,6 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
   }
 
   Future<void> _save() async {
-    // Require meal title
     if (selectedMenuItem == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Please select a meal title.")),
@@ -112,7 +107,7 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
           mealType: widget.mealType,
           notes: notesCtrl.text.trim(),
           selectedMeal: selectedMenuItem!.name,
-          foodId: selectedMenuItem!.id, // NEW: Pass food_id
+          foodId: selectedMenuItem!.id,
         ),
       ),
     );
@@ -133,8 +128,9 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
   InputDecoration _dec(String hint) {
     return InputDecoration(
       filled: true,
-      fillColor: const Color(0xFFF3F4F6),
+      fillColor: const Color(0xFF1E293B),
       hintText: hint,
+      hintStyle: const TextStyle(color: Color(0xFF64748B)),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,
@@ -163,7 +159,8 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
                 children: [
                   InfoCard(rows: [
                     ("Date", _fmt(widget.day)),
-                    ("Patient", "${widget.patient.name} (${widget.patient.roomDisplay})"),
+                    ("Patient",
+                        "${widget.patient.name} (${widget.patient.roomDisplay})"),
                     ("Meal", widget.mealType.label),
                   ]),
                   const SizedBox(height: 12),
@@ -175,12 +172,17 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
                             padding: EdgeInsets.all(16.0),
                             child: Text(
                               "No menu items available for this meal type. Please add items in Food Menu.",
-                              style: TextStyle(color: Colors.grey),
+                              style: TextStyle(color: Color(0xFF94A3B8)),
                             ),
                           )
                         : DropdownButtonFormField<MenuItem>(
                             value: selectedMenuItem,
-                            hint: const Text("Select Food"),
+                            dropdownColor: const Color(0xFF1E293B),
+                            hint: const Text(
+                              "Select Food",
+                              style: TextStyle(color: Color(0xFF64748B)),
+                            ),
+                            style: const TextStyle(color: Colors.white),
                             items: _availableMenuItems
                                 .map((item) => DropdownMenuItem<MenuItem>(
                                       value: item,
@@ -188,14 +190,20 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
                                         item.name,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w600,
+                                          color: Colors.white,
                                         ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ))
                                 .toList(),
-                            onChanged: (val) => setState(() => selectedMenuItem = val),
+                            onChanged: (val) =>
+                                setState(() => selectedMenuItem = val),
                             decoration: _dec("Select Food"),
                             isExpanded: true,
+                            icon: const Icon(
+                              Icons.keyboard_arrow_down,
+                              color: Color(0xFF94A3B8),
+                            ),
                           ),
                   ),
                   const SizedBox(height: 12),
@@ -218,6 +226,7 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
                     child: TextField(
                       controller: notesCtrl,
                       maxLines: 4,
+                      style: const TextStyle(color: Colors.white),
                       decoration: _dec("Enter remarks"),
                     ),
                   ),
@@ -227,7 +236,7 @@ class _CreateAfterMealEntryPageState extends State<CreateAfterMealEntryPage> {
                     height: 52,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.lightMint,
+                        backgroundColor: const Color(0xFF2DD4BF),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),

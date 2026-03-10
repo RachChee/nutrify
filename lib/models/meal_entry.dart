@@ -17,9 +17,9 @@ extension MealTypeX on MealType {
   
   // NEW: Convert to string for database
   String get dbValue => switch (this) {
-        MealType.breakfast => 'breakfast',
-        MealType.lunch => 'lunch',
-        MealType.dinner => 'dinner',
+        MealType.breakfast => 'Breakfast',
+        MealType.lunch => 'Lunch',
+        MealType.dinner => 'Dinner',
       };
   
   // NEW: Create from database string

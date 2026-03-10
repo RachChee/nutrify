@@ -20,8 +20,6 @@ class AfterMealResultPage extends StatefulWidget {
   final String notes;
   final String selectedMeal;
   final int? foodId;
-
-  // optional: pass nurse id if available
   final int? nurseId;
 
   const AfterMealResultPage({
@@ -47,7 +45,7 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
   String? _nurseName;
 
   bool _loading = true;
-  bool _saving = false; // NEW: separate saving state
+  bool _saving = false;
   String? _error;
 
   @override
@@ -128,14 +126,20 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
           Expanded(
             child: Text(
               k,
-              style: TextStyle(
-                color: Colors.black.withOpacity(0.55),
+              style: const TextStyle(
+                color: Color(0xFFCBD5E1),
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
           const SizedBox(width: 12),
-          Text(v, style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(
+            v,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
         ],
       ),
     );
@@ -143,14 +147,13 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
-      color: Colors.white,
+      color: const Color(0xFF475569),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: Colors.black.withOpacity(0.06)),
       boxShadow: [
         BoxShadow(
           blurRadius: 14,
           offset: const Offset(0, 8),
-          color: Colors.black.withOpacity(0.05),
+          color: Colors.black.withOpacity(0.2),
         )
       ],
     );
@@ -169,7 +172,7 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
             SizedBox(width: 10),
-            Text("Loading..."),
+            Text("Loading...", style: TextStyle(color: Colors.white)),
           ],
         ),
       );
@@ -181,7 +184,7 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
         decoration: _cardDecoration(),
         child: Text(
           "Couldn't load patient info.\n$_error",
-          style: const TextStyle(fontSize: 12),
+          style: const TextStyle(fontSize: 12, color: Color(0xFFCBD5E1)),
         ),
       );
     }
@@ -213,19 +216,25 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
                 child: Text(
                   name,
                   style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w900),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
                 ),
               ),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.paleYellow.withOpacity(0.75),
+                  color: const Color(0xFF2DD4BF),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   "ID $id",
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Colors.black,
+                  ),
                 ),
               ),
             ],
@@ -233,8 +242,8 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
           const SizedBox(height: 10),
           Text(
             locationBits.isEmpty ? "—" : locationBits.join(" • "),
-            style: TextStyle(
-              color: Colors.black.withOpacity(0.65),
+            style: const TextStyle(
+              color: Color(0xFFCBD5E1),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -259,17 +268,17 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
                   if (loadingProgress == null) return child;
                   return Container(
                     height: 240,
-                    color: Colors.black12,
+                    color: const Color(0xFF1E293B),
                     child: const Center(child: CircularProgressIndicator()),
                   );
                 },
                 errorBuilder: (context, error, stackTrace) {
                   return Container(
                     height: 240,
-                    color: Colors.black12,
+                    color: const Color(0xFF1E293B),
                     child: const Center(
                       child: Icon(Icons.broken_image,
-                          size: 60, color: Colors.grey),
+                          size: 60, color: Color(0xFF64748B)),
                     ),
                   );
                 },
@@ -289,9 +298,12 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: Colors.black12,
+        color: const Color(0xFF1E293B),
       ),
-      child: const Text("No image uploaded"),
+      child: const Text(
+        "No image uploaded",
+        style: TextStyle(color: Color(0xFF64748B)),
+      ),
     );
   }
 
@@ -314,14 +326,19 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(foodLine,
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          Text(
+            foodLine,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
           const SizedBox(height: 6),
           Text(
             mealLine,
-            style: TextStyle(
-              color: Colors.black.withOpacity(0.6),
+            style: const TextStyle(
+              color: Color(0xFFCBD5E1),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -331,32 +348,40 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(value: barValue, minHeight: 8),
+            child: LinearProgressIndicator(
+              value: barValue,
+              minHeight: 8,
+              color: const Color(0xFF2DD4BF),
+              backgroundColor: const Color(0xFF1E293B),
+            ),
           ),
           if (widget.notes.trim().isNotEmpty) ...[
             const SizedBox(height: 14),
-            Text(
+            const Text(
               "Notes",
               style: TextStyle(
-                color: Colors.black.withOpacity(0.55),
+                color: Color(0xFFCBD5E1),
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
-            Text(widget.notes.trim(),
-                style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(
+              widget.notes.trim(),
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
           ],
         ],
       ),
     );
   }
 
-  // FIXED: Now async, uploads image first, then saves to Supabase
   Future<void> _saveAndExit() async {
     setState(() => _saving = true);
 
     try {
-      // Step 1: Upload image to Supabase Storage if it's a local file path
       String? uploadedImageUrl;
       if (widget.imagePath != null &&
           widget.imagePath!.isNotEmpty &&
@@ -375,11 +400,9 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
           return;
         }
       } else {
-        // Already a URL (editing an existing entry) or no image
         uploadedImageUrl = widget.imagePath;
       }
 
-      // Step 2: Build the entry with the Supabase image URL
       final entry = MealEntry(
         patientId: widget.patientId,
         day: dateOnly(widget.day),
@@ -389,10 +412,9 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
         selectedMeal: widget.selectedMeal,
         percentEaten: widget.percentEaten,
         foodId: widget.foodId,
-        afterImageUrl: uploadedImageUrl, // ✅ Supabase URL, not local path
+        afterImageUrl: uploadedImageUrl,
       );
 
-      // Step 3: Save to Supabase via the repository
       final saved = await MealEntryRepository.upsertMealEntry(entry);
 
       if (saved == null) {
@@ -406,7 +428,6 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
         return;
       }
 
-      // Step 4: Also update local store so UI reflects changes immediately
       EntryStore.instance.upsert(saved);
 
       if (mounted) {
@@ -446,8 +467,6 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
             onPressed: () => Navigator.pop(context, false),
           ),
         ),
-
-        // Fixed button at bottom
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
@@ -456,13 +475,12 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
               height: 52,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.lightMint,
+                  backgroundColor: const Color(0xFF2DD4BF),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                // FIXED: Disable button while saving to prevent double-taps
                 onPressed: _saving ? null : _saveAndExit,
                 child: _saving
                     ? const SizedBox(
@@ -476,13 +494,14 @@ class _AfterMealResultPageState extends State<AfterMealResultPage> {
                     : const Text(
                         "Done",
                         style: TextStyle(
-                            fontWeight: FontWeight.w900, color: Colors.black),
+                          fontWeight: FontWeight.w900,
+                          color: Colors.black,
+                        ),
                       ),
               ),
             ),
           ),
         ),
-
         body: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           child: Column(

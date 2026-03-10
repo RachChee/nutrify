@@ -34,8 +34,6 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
     _enforceDependencies();
   }
 
-  // ✅ Uses structured Patient fields (no regex, no Patient.room string)
-  // block = p.block, level = p.floor, room = p.roomNo
   List<(String block, String level, String room)> _allTriples() {
     final triples = <(String, String, String)>[];
 
@@ -45,7 +43,7 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
       final room = p.roomNo.trim();
 
       if (block.isEmpty || level.isEmpty) continue;
-      triples.add((block, level, room)); // room can be empty; we handle later
+      triples.add((block, level, room));
     }
 
     return triples;
@@ -79,7 +77,7 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
         .where((t) => _blocksSelected.contains(t.$1))
         .where((t) => _levelsSelected.contains(t.$2))
         .map((t) => t.$3)
-        .where((r) => r.isNotEmpty) // only real room numbers
+        .where((r) => r.isNotEmpty)
         .toSet()
         .toList()
       ..sort();
@@ -87,24 +85,20 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
   }
 
   void _enforceDependencies() {
-    // Rule 1: No block → no level/room
     if (_blocksSelected.isEmpty) {
       _levelsSelected.clear();
       _roomsSelected.clear();
       return;
     }
 
-    // Keep only levels that exist under the selected blocks
     final validLevels = _availableLevels().toSet();
     _levelsSelected = _levelsSelected.where(validLevels.contains).toList();
 
-    // Rule 2: No level → no room
     if (_levelsSelected.isEmpty) {
       _roomsSelected.clear();
       return;
     }
 
-    // Keep only rooms that exist under selected blocks+levels
     final validRooms = _availableRooms().toSet();
     _roomsSelected = _roomsSelected.where(validRooms.contains).toList();
   }
@@ -132,14 +126,14 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
     if (!enabled) {
       return Text(
         disabledText,
-        style: const TextStyle(color: Color(0xFF6B7280)),
+        style: const TextStyle(color: Color(0xFFCBD5E1)),
       );
     }
 
     if (options.isEmpty) {
       return const Text(
         'No options',
-        style: TextStyle(color: Color(0xFF6B7280)),
+        style: TextStyle(color: Color(0xFFCBD5E1)),
       );
     }
 
@@ -151,8 +145,19 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
         final label = labelBuilder == null ? v : labelBuilder(v);
 
         return ChoiceChip(
-          label: Text(label),
+          label: Text(
+            label,
+            style: TextStyle(
+              color: isOn ? Colors.black : Colors.white,
+              fontWeight: isOn ? FontWeight.w700 : FontWeight.normal,
+            ),
+          ),
           selected: isOn,
+          selectedColor: const Color(0xFF2DD4BF),
+          backgroundColor: const Color(0xFF1E293B),
+          side: BorderSide(
+            color: isOn ? const Color(0xFF2DD4BF) : const Color(0xFF64748B),
+          ),
           onSelected: (_) => onTap(v),
         );
       }).toList(),
@@ -168,11 +173,11 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
   }
 
   void _apply() {
-    // enforce again on apply (extra safety)
     final blocks = [..._blocksSelected];
     final levels = blocks.isEmpty ? <String>[] : [..._levelsSelected];
-    final rooms =
-    (blocks.isNotEmpty && levels.isNotEmpty) ? [..._roomsSelected] : <String>[];
+    final rooms = (blocks.isNotEmpty && levels.isNotEmpty)
+        ? [..._roomsSelected]
+        : <String>[];
 
     Navigator.pop(
       context,
@@ -183,16 +188,18 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final blocks = _availableBlocks();
-    final levels = _blocksSelected.isNotEmpty ? _availableLevels() : <String>[];
-    final rooms = (_blocksSelected.isNotEmpty && _levelsSelected.isNotEmpty)
-        ? _availableRooms()
-        : <String>[];
+    final levels =
+        _blocksSelected.isNotEmpty ? _availableLevels() : <String>[];
+    final rooms =
+        (_blocksSelected.isNotEmpty && _levelsSelected.isNotEmpty)
+            ? _availableRooms()
+            : <String>[];
 
     final levelEnabled = _blocksSelected.isNotEmpty;
-    final roomEnabled = _blocksSelected.isNotEmpty && _levelsSelected.isNotEmpty;
+    final roomEnabled =
+        _blocksSelected.isNotEmpty && _levelsSelected.isNotEmpty;
 
     return Container(
-      // ✅ Fixes the “gap” at the bottom by adding safe-area padding INSIDE
       padding: EdgeInsets.fromLTRB(
         16,
         12,
@@ -200,7 +207,7 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
         16 + MediaQuery.of(context).padding.bottom,
       ),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: Color(0xFF475569),
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       child: Column(
@@ -212,12 +219,16 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
               const Expanded(
                 child: Text(
                   'Filter patients',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                    color: Colors.white,
+                  ),
                 ),
               ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close, color: Colors.white),
               ),
             ],
           ),
@@ -234,8 +245,6 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
             ),
           ),
 
-          // Level (label always shown; chips only shown after Block selected)
-          // ✅ OPTION 1: Hide Level completely until Block is selected
           if (_blocksSelected.isNotEmpty)
             FilterRow(
               label: 'Level',
@@ -249,7 +258,6 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
               ),
             ),
 
-// ✅ OPTION 1: Hide Room completely until Block + Level are selected
           if (_blocksSelected.isNotEmpty && _levelsSelected.isNotEmpty)
             FilterRow(
               label: 'Room',
@@ -262,8 +270,6 @@ class _PatientFilterSheetState extends State<PatientFilterSheet> {
                 labelBuilder: (v) => 'R$v',
               ),
             ),
-
-
 
           // Bottom actions (Clear / Apply)
           FilterSheetActions(

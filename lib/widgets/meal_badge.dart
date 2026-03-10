@@ -15,20 +15,18 @@ class MealBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    late final IconData icon;
-    late final Color iconColor;
+    final isComplete = progress == MealProgress.complete;
 
-    switch (progress) {
-      case MealProgress.none:
-        icon = Icons.schedule;
-        iconColor = Colors.orange.shade700;
-        break;
-
-      case MealProgress.complete:
-        icon = Icons.check_circle;
-        iconColor = Colors.green.shade700;
-        break;
-    }
+    final IconData icon =
+        isComplete ? Icons.check_circle : Icons.schedule;
+    final Color iconColor =
+        isComplete ? Colors.black : Colors.orange.shade400;
+    final Color bgColor =
+        isComplete ? const Color(0xFF2DD4BF) : const Color(0xFF1E293B);
+    final Color borderColor =
+        isComplete ? const Color(0xFF2DD4BF) : const Color(0xFF334155);
+    final Color textColor =
+        isComplete ? Colors.black : Colors.white;
 
     return InkWell(
       onTap: onTap,
@@ -36,9 +34,9 @@ class MealBadge extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: bgColor,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+          border: Border.all(color: borderColor),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -47,10 +45,10 @@ class MealBadge extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               letter,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF374151),
+                color: textColor,
               ),
             ),
           ],

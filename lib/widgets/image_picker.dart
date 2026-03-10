@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 /// Reusable image picker widget with gallery and camera options
-/// 
+///
 /// Usage:
 /// ```dart
 /// String? imagePath;
-/// 
+///
 /// ImagePickerWidget(
 ///   imagePath: imagePath,
 ///   onImageSelected: (path) {
@@ -67,13 +67,12 @@ class ImagePickerWidget extends StatelessWidget {
           height: height,
           width: double.infinity,
           decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
+            color: const Color(0xFF1E293B),
             borderRadius: BorderRadius.circular(12),
           ),
           child: imagePath != null
               ? Stack(
                   children: [
-                    // Image display
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: Image.file(
@@ -83,7 +82,6 @@ class ImagePickerWidget extends StatelessWidget {
                         height: double.infinity,
                       ),
                     ),
-                    // Remove button
                     Positioned(
                       top: 8,
                       right: 8,
@@ -105,12 +103,15 @@ class ImagePickerWidget extends StatelessWidget {
                       const Icon(
                         Icons.image_outlined,
                         size: 50,
-                        color: Colors.grey,
+                        color: Color(0xFF64748B),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         emptyStateText,
-                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                        style: const TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -128,8 +129,8 @@ class ImagePickerWidget extends StatelessWidget {
                 icon: const Icon(Icons.photo_library_outlined, size: 20),
                 label: const Text("Gallery"),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.grey[700],
-                  side: BorderSide(color: Colors.grey[300]!),
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -144,8 +145,8 @@ class ImagePickerWidget extends StatelessWidget {
                 icon: const Icon(Icons.camera_alt_outlined, size: 20),
                 label: const Text("Camera"),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.grey[700],
-                  side: BorderSide(color: Colors.grey[300]!),
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),

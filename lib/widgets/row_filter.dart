@@ -25,7 +25,7 @@ class FilterRow extends StatelessWidget {
                 label,
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
-                  color: Color(0xFF374151),
+                  color: Colors.white,
                 ),
               ),
             ),
